@@ -38,13 +38,15 @@ rsv = [f(pg(pr, "Reactive")["saving_vs_matched_fixed"]) for pr in P_NAMES if pg(
 P2, P3 = P_NAMES[1], P_NAMES[2]
 a2, s2, a3, s3 = pg(P2, "Adaptive plan"), pg(P2, "Static plan"), pg(P3, "Adaptive plan"), pg(P3, "Static plan")
 zf = lambda r: f"{f(r['knob']):g}"
+cheap3, dear3 = (s3, a3) if f(s3["gpu_cost_mean"]) < f(a3["gpu_cost_mean"]) else (a3, s3)
+nm = lambda r: "static" if r is s3 else "adaptive"
 promise_text = (
-    f"Pick the safety buffer by the service promise (1,000 simulated days, every policy at its cheapest setting that keeps the promise). "
-    f"'99% on at least 9 days in 10': adaptive plan with z = {zf(a2)}, {usd(a2['gpu_cost_mean'])}/day, the cheapest of the four policies (static needs z = {zf(s2)}, {usd(s2['gpu_cost_mean'])}). "
-    f"Strictest promise, '99% AND no hour more than 5% short, on the same day, 9 days in 10': adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) cost about the same, so adapting is not always better. "
-    f"It pays off when the whole day shifts: on a day 11% below forecast the adaptive plan spends {usd(f(sg(P3, 'Static plan', -0.11)['gpu_cost_mean']) - f(sg(P3, 'Adaptive plan', -0.11)['gpu_cost_mean']))} less; "
-    f"on a day 10% above it still serves {pct(sg(P3, 'Adaptive plan', 0.10)['coverage_mean'])} (static {pct(sg(P3, 'Static plan', 0.10)['coverage_mean'])}). "
-    f"Default: adaptive with z = {zf(a2)}; a large static buffer is a fair, simpler choice only if the demand level is known to be stable.")
+    f"Pick the safety buffer by the service promise. Each policy's cheapest setting was chosen on the 1,000 simulated days with a 95% safety margin, then re-tested on 10,000 NEW days (seed 2027); every choice keeps its promise there. "
+    f"'99% on at least 9 days in 10': adaptive plan with z = {zf(a2)}, {usd(a2['gpu_cost_mean'])}/day, the cheapest of the four policies (meets it on {pct(a2['value'])} of new days, 95% CI {pct(a2['value_lo'])}-{pct(a2['value_hi'])}; static needs z = {zf(s2)}, {usd(s2['gpu_cost_mean'])}). "
+    f"Strictest promise, '99% AND no hour more than 5% short, on the same day, 9 days in 10': {nm(cheap3)} z = {zf(cheap3)} ({usd(cheap3['gpu_cost_mean'])}) is {usd(f(dear3['gpu_cost_mean']) - f(cheap3['gpu_cost_mean']))}/day cheaper than {nm(dear3)} z = {zf(dear3)} ({usd(dear3['gpu_cost_mean'])}), so adapting is not always better. "
+    f"Adapting pays off when the whole day shifts: on a day 11% below forecast the adaptive plan spends {usd(f(sg(P3, 'Static plan', -0.11)['gpu_cost_mean']) - f(sg(P3, 'Adaptive plan', -0.11)['gpu_cost_mean']))} less; "
+    f"on a day 10% above it meets both rules on {pct(sg(P3, 'Adaptive plan', 0.10)['p_meet_both'],0)} of days (static {pct(sg(P3, 'Static plan', 0.10)['p_meet_both'],0)}). "
+    f"Default: adaptive with z = {zf(a2)}; for the strictest promise a large static buffer is a fair, slightly cheaper choice only if the demand level is known to be stable.")
 rec = [
     f"Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~{pct(json.load(open(os.path.join(B,'excel_extra.json')))['grg_starts'][-1]['avg_buffer'])} on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
     f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving {pct(ad['coverage_mean'])} of the workload on average. "
@@ -75,9 +77,9 @@ rules.append(("Forecast errors double (new product launch, holiday)",
               f"Adaptive plan coverage drops to {pct(e2a)}: raise the buffer z (frontier) or keep a larger floor; the fixed fleet ({pct(e2f)}) only makes sense if this persists and money is no object.",
               "Sim, forecast-error sweep"))
 rules.append(("Management promises both rules on the same day (99% AND no hour > 5% short) on 9 days in 10",
-              f"Adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) tie on cost when the demand level is stable. If whole days can run 10% above forecast, choose adaptive: "
+              f"If the demand level is stable, {nm(cheap3)} z = {zf(cheap3)} is cheapest ({usd(cheap3['gpu_cost_mean'])} vs {usd(dear3['gpu_cost_mean'])} for {nm(dear3)} z = {zf(dear3)}). If whole days can run 10% above forecast, choose adaptive: "
               f"it meets both rules on {pct(sg(P3, 'Adaptive plan', 0.10)['p_meet_both'],0)} of such days vs {pct(sg(P3, 'Static plan', 0.10)['p_meet_both'],0)} for static.",
-              "Sim, same-promise comparison + whole-day shift"))
+              "Sim, same-promise comparison (10,000 new days) + whole-day shift"))
 def sweep_rows(name, data): return [r for r in data if r["sweep"] == name]
 ms = sweep_rows("Max GPU starts per hour", sw_plan)
 if ms:

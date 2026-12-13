@@ -16,7 +16,7 @@ MGT809 final project. Sining Chen, Yale SOM.
 | `R/00_export_from_excel.R` | Reads sheet `Export_for_R` from the saved workbook (package `readxl`) and rewrites `data/model_inputs.csv` and `data/plan_from_excel.csv`. Run it after you change Inputs and re-solve in Excel. |
 | `R/01_clean_aggregate.R` | Reads the raw trace (27.3M rows) and aggregates it to hourly and 10-minute totals. |
 | `R/02_forecast.R` | Regression model comparison (cross-check of the Excel `Forecast` sheet) and forecast-error model. |
-| `R/03_simulation.R` | Monte Carlo simulation of 1,000 days × 4 policies, plus frontier and sensitivity runs. |
+| `R/03_simulation.R` | Monte Carlo simulation of 1,000 days × 4 policies, plus frontier and sensitivity runs; re-tests the settings chosen for each service promise on 10,000 new days. |
 | `data/hourly_conv.csv` | 168 hourly rows: requests, input tokens and output tokens (output of step 1). |
 | `data/tenmin_conv.csv`, `data/hourly_code.csv` | 10-minute aggregates (used for the burst check) and the code-assistant trace (not used in the main analysis). |
 | `data/model_inputs.csv`, `data/plan_from_excel.csv`, `data/plans_by_buffer.csv` | Exported from the Excel workbook (the first two by `R/00_export_from_excel.R`); read by the R simulation. |
@@ -49,7 +49,7 @@ MGT809 final project. Sining Chen, Yale SOM.
 3. *(Only if you changed the workbook)* save it, then run `source("R/00_export_from_excel.R")` (needs `install.packages("readxl")` once). It refreshes `data/model_inputs.csv` and `data/plan_from_excel.csv` from sheet `Export_for_R` and prints the plan cost as a check. With the delivered workbook this reproduces the shipped CSVs exactly.
 4. *(Only if you changed capacity-related inputs: throughput, prices, warm-up, start limit, quota, service targets)* also run `python _build/plans_by_buffer_highs.py` (Python 3 with `numpy` and `scipy`). It re-solves the plan for each buffer level z from the refreshed `data/` files. `R/03_simulation.R` prints a warning if `data/plans_by_buffer.csv` was built with different inputs.
 5. Run `source("R/02_forecast.R")` for the forecast-model comparison.
-6. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`, under 1 minute). Results go to `output/*.csv`; paste them into `Sim_Results` / `Sensitivity` if you want the workbook to show the new run.
+6. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`) and the 10,000-day check (`seed = 2027`). Results go to `output/*.csv`; paste them into `Sim_Results` / `Sensitivity` if you want the workbook to show the new run.
 
 ## Model in one paragraph
 
@@ -117,27 +117,32 @@ The adaptive plan is the Solver plan, rescaled every hour by actual/forecast dem
 - The real Friday ran 11% below forecast. The static plan therefore over-served (99.5%), while the adaptive plan shut GPUs down and saved a further $209.
 - Excel's `Backtest_Fri` and the R replay give identical numbers.
 
-**6. Compare at the same service promise (Sim_Results, Dashboard).** "99% on average" is not "99% every day": with the base buffer only 72% of simulated days reach 99%, and only 31% meet both rules (99% of the day AND no hour more than 5% short) on the same day. So each policy is tuned to its cheapest setting that keeps a given promise (fleet size N = 40–72, reactive headroom 0–60%, buffer z = 0–2.5 in steps of 0.125):
+**6. Compare at the same service promise (Sim_Results, Dashboard).** "99% on average" is not "99% every day": with the base buffer only 72% of simulated days reach 99%, and only 31% meet both rules (99% of the day AND no hour more than 5% short) on the same day. So each policy is tuned to its cheapest setting that keeps a given promise (fleet size N = 40–72, reactive headroom 0–60%, buffer z = 0–2.5 in steps of 0.125).
 
-| Service promise (1,000 simulated days) | Adaptive plan | Static plan | Fixed fleet | Reactive | Best vs fixed fleet, same promise |
+**Two samples, so the choice is not graded on the days it was picked on.** Each setting is chosen on the 1,000 simulated days (seed 809) with a 95% safety margin: the lower end of its 95% interval must meet the promise. The chosen settings are then re-run on 10,000 **new** days (seed 2027), and the table reports those new-day numbers:
+
+| Service promise (chosen on 1,000 days, measured on 10,000 new days) | Adaptive plan | Static plan | Fixed fleet | Reactive | Best vs fixed fleet, same promise |
 |---|---|---|---|---|---|
-| 99% of the work on average | **$3,626** (z = 0.5) | $3,656 (z = 0.875) | $4,104 (N = 57) | $4,327 (13%) | −12% |
-| 99% on at least 9 days in 10 (**our default**) | **$3,725** (z = 1) | $3,791 (z = 1.5) | $4,320 (N = 60) | $4,608 (23%) | −14% |
-| 99% AND no hour > 5% short, on the same day, 9 days in 10 | **$3,895** (z = 1.75) | $3,899 (z = 2) | $4,536 (N = 63) | $4,837 (37%) | −14% |
+| 99% of the work on average | **$3,623** (z = 0.5) | $3,656 (z = 0.875) | $4,104 (N = 57) | $4,354 (14%) | −12% |
+| 99% on at least 9 days in 10 (**our default**) | **$3,722** (z = 1) | $3,791 (z = 1.5) | $4,320 (N = 60) | $4,647 (25%) | −14% |
+| 99% AND no hour > 5% short, on the same day, 9 days in 10 | $3,919 (z = 1.875) | **$3,899** (z = 2) | $4,536 (N = 63) | $4,873 (40%) | −14% |
 | Current practice A: fleet sized for the peak | | | $4,752 (N = 66) | | |
 
 (The base plan, with the GRG buffer from the Excel model, also keeps the first promise, at $3,647.)
 
+- **Every chosen setting keeps its promise on the new days, with 95% confidence.** For our default, the adaptive plan with z = 1 meets 99% on 95.0% of new days (95% CI 94.5–95.4%). Full table, including the 95% intervals: `output/sim_promise_validation.csv` and `Sim_Results`.
+- **Why the margin matters.** Picking by the point estimate alone would choose adaptive z = 1.75 for the strictest promise: 90.1% of the 1,000 days, but its 95% interval (88.1–91.8%) includes values below 90%. On the new days it scores 92.5% at $3,892, so it was not wrong, only not proven. With the margin rule, adaptive needs z = 1.875 and static z = 2 is $21 per day cheaper. Either way the two are within about $20 per day.
+- **The 1,000 days were a slightly harsh sample:** most settings score 1–2 points better on the new days. All policies share the same random days within each sample, so the policy comparisons are paired.
 - **Planning beats a right-sized fixed fleet by 12–14% at the same promise.** The 23% headline compares with the peak-sized fleet that is current practice; this is the fairer, service-matched number.
-- **The tuned reactive autoscaler costs 5–7% more than a right-sized fixed fleet at the same promise.** It reacts an hour late, so it must carry large headroom.
-- **Adapting is not always better.** At the strictest promise, adaptive (z = 1.75) and static (z = 2) cost the same. The difference appears when the whole day runs above or below the forecast:
+- **The tuned reactive autoscaler costs 6–8% more than a right-sized fixed fleet at the same promise.** It reacts an hour late, so it must carry large headroom.
+- **Adapting is not always better.** At the strictest promise, static (z = 2) is slightly cheaper than adaptive (z = 1.875). The difference appears when the whole day runs above or below the forecast (10,000 new days per cell):
 
   | Strictest promise: GPU cost / days meeting both rules | Day 11% below forecast | Normal day | Day 5% above | Day 10% above |
   |---|---|---|---|---|
-  | Adaptive plan, z = 1.75 | $3,543 / 97% | $3,895 / 90% | $4,050 / 79% | $4,198 / 54% |
-  | Static plan, z = 2 | $3,899 / 100% | $3,899 / 93% | $3,899 / 68% | $3,899 / 31% |
+  | Adaptive plan, z = 1.875 | $3,564 / 99% | $3,919 / 94% | $4,076 / 82% | $4,224 / 60% |
+  | Static plan, z = 2 | $3,899 / 100% | $3,899 / 95% | $3,899 / 71% | $3,899 / 31% |
 
-  If the demand level is known to be stable, a large static buffer is a fair and simpler choice. If whole days can shift (the real Friday ran 11% below forecast), adapt every hour.
+  If the demand level is known to be stable, a large static buffer is a fair, simpler and slightly cheaper choice. If whole days can shift (the real Friday ran 11% below forecast), adapt every hour.
 
 **7. When the advice changes (Sensitivity, Startup_CPM, Sourcing).**
 - **Faster start-up is not worth buying once you plan ahead.** Cutting start-up to 15 minutes costs $258 per day (critical-path crashing LP), but zero lead time is worth only $4 per day to the adaptive plan. It is worth $112 per day to the reactive rule.
@@ -153,7 +158,7 @@ The adaptive plan is the Solver plan, rescaled every hour by actual/forecast dem
 - **Data:** Microsoft Azure, *Azure LLM Inference Trace 2024* (CC-BY 4.0). Citation: Stojkovic, Zhang, Goiri, Torrellas, Choukse, "DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency," HPCA 2025.
 - **What the trace lacks:** GPU counts, latency and prices. Throughput, prices, warm-up time, start limits and the cluster quota are planning assumptions. Each is listed in the `Inputs` sheet with its rationale and varied in `Sensitivity`.
 - **What the results describe:** a modeled cluster, not Azure's real operations. "Shortfall" is workload not served within its hour; it waits in a backlog. Its $9/GPU-hour price is an assumed penalty (risk weight), not a payment.
-- **Validation is limited:** one held-out day (Friday) plus 1,000 simulated days whose error model is estimated from only 4 weekdays. Treat the simulation as scenario analysis of short-term variability, not a measured long-run SLA; holidays, seasonality and week-to-week change are not covered.
+- **Validation is limited:** one held-out day (Friday) plus simulated days whose error model is estimated from only 4 weekdays. The 10,000 new days remove most of the simulation noise and the selection bias of grading a setting on the days it was chosen on; they do not fix the error model itself, because they are drawn from the same 4-weekday estimates. Treat the simulation as scenario analysis of short-term variability, not a measured long-run SLA; holidays, seasonality and week-to-week change are not covered.
 - **Tied optimal plans:** some models have many equally good solutions (for example "minimize total shortfall" on the MaxMin sheet). Where the choice of tied plan could change a reported number, we report bounds that hold for every optimal plan.
 - **Start-up lead time** is fixed by the model structure (a GPU started in hour t serves from t+1). The `LeadTime` cell on `Inputs` is shown for reference only; the R simulation varies it separately (0, 1, 2 hours).
 - **Day count:** the conversation trace covers exactly 7 days (Sun May 12 – Sat May 18, 2024, UTC). Our proposal mentioned ~10 days, so we train on Mon–Thu and test on Friday.
