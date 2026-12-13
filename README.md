@@ -12,14 +12,15 @@ MGT809 final project. Sining Chen, Yale SOM.
 
 | File | What it is |
 |---|---|
-| `MGT809_GPU_Capacity_Model.xlsx` | **The working model.** 15 sheets (+2 Solver sensitivity reports), with a Solver model saved on each optimization sheet. Start at `README`, then `Dashboard`. |
+| `MGT809_GPU_Capacity_Model.xlsx` | **The working model.** 16 sheets (+2 Solver sensitivity reports), with a Solver model saved on each optimization sheet. Start at `README`, then `Dashboard`. `Export_for_R` holds the live inputs and plan that R reads. |
+| `R/00_export_from_excel.R` | Reads sheet `Export_for_R` from the saved workbook (package `readxl`) and rewrites `data/model_inputs.csv` and `data/plan_from_excel.csv`. Run it after you change Inputs and re-solve in Excel. |
 | `R/01_clean_aggregate.R` | Reads the raw trace (27.3M rows) and aggregates it to hourly and 10-minute totals. |
 | `R/02_forecast.R` | Regression model comparison (cross-check of the Excel `Forecast` sheet) and forecast-error model. |
 | `R/03_simulation.R` | Monte Carlo simulation of 1,000 days × 4 policies, plus frontier and sensitivity runs. |
 | `data/hourly_conv.csv` | 168 hourly rows: requests, input tokens and output tokens (output of step 1). |
 | `data/tenmin_conv.csv`, `data/hourly_code.csv` | 10-minute aggregates (used for the burst check) and the code-assistant trace (not used in the main analysis). |
-| `data/model_inputs.csv`, `data/plan_from_excel.csv`, `data/plans_by_buffer.csv` | Exported from the Excel workbook; read by the R simulation. |
-| `output/*.csv` | Results from the R scripts. They are also pasted into the `Sim_Results` and `Sensitivity` sheets. |
+| `data/model_inputs.csv`, `data/plan_from_excel.csv`, `data/plans_by_buffer.csv` | Exported from the Excel workbook (the first two by `R/00_export_from_excel.R`); read by the R simulation. |
+| `output/*.csv` | Results from the R scripts. They are pasted as values (a snapshot) into the `Sim_Results` and `Sensitivity` sheets. |
 | `MGT809_GPU_Final.Rproj` | Open this in RStudio so the working directory is set correctly. |
 | `_build/` | How the workbook was built and solved automatically (not needed to use it): `build_workbook.py` writes the sheets, `solve_models.ps1` / `sweeps.ps1` drive Excel Solver, and `maxmin_highs.py` / `plans_by_buffer_highs.py` are exact-solver (HiGHS) cross-checks. See `_build/BUILD.md`. |
 
@@ -35,19 +36,23 @@ MGT809 final project. Sining Chen, Yale SOM.
    - `Reactive_Evo`: Evolutionary, about 2 minutes (random seed 809 is saved). Results can vary slightly between runs.
 3. Integer models use Solver **Options → Integer Optimality (%) = 0.1** (already saved with each model). At 0.1% the core plan reaches the same cost as an exact solver (HiGHS) on our test case; at 0 Solver needs more than 6 minutes.
    The `MaxMin` comparison column ("minimize total shortfall" with the same budget) is pasted as values: with that objective many hours are interchangeable and Excel's branch-and-bound runs for a very long time, so it was solved exactly with `_build/maxmin_highs.py` (Python + HiGHS). The same script re-solves the max-min model as a check (same worst-hour coverage as Excel).
-4. `Backtest_Fri` and `Dashboard` update by themselves. Blue cells in `Inputs` can be changed; re-solve afterwards.
+4. `Backtest_Fri` and the "Real Friday" table on `Dashboard` are live formulas and update by themselves. Blue cells in `Inputs` can be changed; re-solve afterwards.
+5. **Live vs pasted.** Live formulas: `Forecast`, `Buffer_GRG`, `Plan_MILP`, `LP_Shadow`, `MaxMin`, `Sourcing`, `Reactive_Evo`, `Backtest_Fri`, `Startup_CPM`, `Export_for_R` and the Real-Friday table. **Pasted from R (snapshot of the delivered run):** `Sim_Results`, `Sensitivity` Parts A–B and the simulation tables on `Dashboard`. They do **not** change when you edit Inputs; refresh them with the R steps below.
 
-**R (about 5 minutes; base R only, no packages needed).**
+**R (about 5 minutes; base R, plus the `readxl` package for step 3 only).**
 1. Open `MGT809_GPU_Final.Rproj` in RStudio, or `setwd()` to this folder.
 2. *(Optional)* Download the raw traces into `data/raw/`, then run `source("R/01_clean_aggregate.R")`. This takes 3–5 minutes. Links:
    - Conversation: <https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024/AzureLLMInferenceTrace_conv_1week.csv>
    - Code: <https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024/AzureLLMInferenceTrace_code_1week.csv>
 
    The aggregated outputs are already included, so you can skip this step.
-3. Run `source("R/02_forecast.R")` for the forecast-model comparison.
-4. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`, under 1 minute).
+3. *(Only if you changed the workbook)* save it, then run `source("R/00_export_from_excel.R")` (needs `install.packages("readxl")` once). It refreshes `data/model_inputs.csv` and `data/plan_from_excel.csv` from sheet `Export_for_R` and prints the plan cost as a check. With the delivered workbook this reproduces the shipped CSVs exactly.
+4. Run `source("R/02_forecast.R")` for the forecast-model comparison.
+5. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`, under 1 minute). Results go to `output/*.csv`; paste them into `Sim_Results` / `Sensitivity` if you want the workbook to show the new run.
 
 ## Model in one paragraph
+
+**Serving unit.** One "GPU" = one NVIDIA H200 (141 GB) serving one full copy of a 70B-parameter model in FP8: ~70 GB of weights plus ~60 GB of KV cache (~100 concurrent requests of the trace's ~1,700-token average). So capacity grows one GPU at a time and the integer decisions are per model copy. (In BF16 the same model needs ~140 GB and would not fit on one 80 GB H100.)
 
 Tokens are converted to GPU workload. Workload = input tokens / 3,500 per second + output tokens / 400 per second, divided by 80% target utilization. A **regression** on the daily cycle (Fourier terms, `LINEST`) forecasts tomorrow by hour, and its residuals give a forecast-error model. A **GRG Nonlinear** model chooses a safety buffer for each hour, newsvendor-style. The core **integer program** chooses, for each hour, how many GPUs to run (`x`) and how many to start (`y`). Each GPU start costs 30 minutes of paid warm-up and serves only from the next hour. At most 6 GPUs can start per hour and the quota is 72. The plan must serve ≥ 99% of the day's workload and leave ≤ 5% unserved in any single hour. The day wraps around midnight. Extensions:
 
@@ -57,11 +62,11 @@ Tokens are converted to GPU workload. Workload = input tokens / 3,500 per second
 - the best reactive autoscaler tuned with the **Evolutionary** solver
 - a critical-path crashing LP for GPU start-up
 
-Policies are tested on the real Friday and in an **R Monte Carlo** simulation of 1,000 days, with day-level and hour-level forecast errors and a backlog (queue) recursion.
+Policies are tested on the real Friday and in an **R Monte Carlo** simulation of 1,000 days, with day-level and hour-level forecast errors. Work not served within its hour is (a) priced at an **assumed shortfall penalty** of $9 per GPU-hour (a risk weight equal to 3× the GPU price, not a payment) and (b) tracked as a backlog that waits for spare GPUs, reported separately as a service measure ("backlog clearing time", a proxy for delay). The penalty is not paid twice: costs are GPU cost + penalty; the backlog is only a service measure.
 
 ## Results
 
-All numbers are per day for one cluster with a 72-GPU quota, at $3 per GPU-hour on demand. They come from the workbook (`Dashboard`) and the R outputs in `output/`.
+All numbers are per day for one cluster with a 72-GPU quota, at an assumed $3 per H200 GPU-hour on demand (every $ figure scales with this price). They come from the workbook (`Dashboard`) and the R outputs in `output/`.
 
 **1. Forecast (Forecast sheet, R/02).** A Fourier regression with K = 4 (9 parameters, `LINEST`) explains 88% of the hourly variation on Mon–Thu. Its leave-one-day-out error is 5.9%, versus 6.6% for "same hour yesterday". The 24 hour-of-day dummies do about as well (5.8%) with 24 parameters. Friday came in 11% below every model: no model trained on Mon–Thu can see the "Friday effect".
 
@@ -100,16 +105,26 @@ All numbers are per day for one cluster with a 72-GPU quota, at $3 per GPU-hour 
 | 1,000 days: mean coverage | 99.99% | 97.8% | 98.7% | **99.2%** |
 | 1,000 days: share of days ≥ 99% | 100% | 13% | 57% | **72%** |
 | 1,000 days: worst-hour shortfall, 90th pct | 0% | 27% | 12% | **12%** |
-| 1,000 days: backlog delay, 90th pct (min) | 0 | 40 | 78 | **15** |
+| 1,000 days: backlog clearing time, 90th pct (min, proxy) | 0 | 40 | 78 | **15** |
 
 The adaptive plan is the Solver plan, rescaled every hour by actual/forecast demand over the last 6 hours.
-- **Versus the fixed fleet:** it saves $1,105 per day (23%), about $403k per year.
+- **Versus the fixed fleet:** it saves $1,105 per day (23%). That is about $403k per year *if every day looked like this test week* (same demand pattern and prices); treat it as an order of magnitude, not a forecast.
 - **Versus the reactive autoscaler:** it saves $393 per day and serves more. To reach the same 99.2% coverage, the reactive rule needs 15% headroom and costs $4,392 per day, which is $746 more.
 - The real Friday ran 11% below forecast. The static plan therefore over-served (99.5%), while the adaptive plan shut GPUs down and saved a further $209.
 - Excel's `Backtest_Fri` and the R replay give identical numbers.
 
-**6. When the advice changes (Sensitivity, Startup_CPM, Sourcing).**
-- **Safety buffer:** raise it to z = 1 (about 6%) if management wants 99% on 9 days out of 10. That costs $3,725 per day, and 94% of days reach 99%.
+**6. Pick the safety buffer by how strict the service promise is (Sim_Results frontier, adaptive plan).** "99% on average" is not the same promise as "99% every day": with the base buffer only 72% of simulated days reach 99%.
+
+| Service promise | Buffer | GPU cost / day | Saving vs fixed | Days ≥ 99% | Worst hour short, 90th pct |
+|---|---|---|---|---|---|
+| 99% on average | GRG, ~3.9% | $3,647 | 23% | 72% | 11.6% |
+| 99% on at least 9 days in 10 (**our default**) | z = 1.0, ~6% | $3,725 | 22% | 94% | 8.6% |
+| ... and worst hour ≤ 5% short on 9 days in 10 | z = 2.0, ~12% | $3,943 | 17% | 99.6% | 3.6% |
+| Current practice A: fixed fleet | 66 GPUs | $4,752 | 0% | 100% | 0% |
+
+Even the strictest option stays 17% cheaper than the fixed fleet. (z = 1.5 gives 99.3% of days and a 5.9% worst hour for $3,837.)
+
+**7. When the advice changes (Sensitivity, Startup_CPM, Sourcing).**
 - **Faster start-up is not worth buying once you plan ahead.** Cutting start-up to 15 minutes costs $258 per day (critical-path crashing LP), but zero lead time is worth only $4 per day to the adaptive plan. It is worth $112 per day to the reactive rule.
 - **Forecast level shifts:** never run the static plan alone. If the day runs 10% above forecast, its coverage falls to 93.1%; the adaptive plan keeps 98.2%.
 - **Hardware efficiency:** GPU throughput is the biggest cost lever, about ±$330–400 per day for ±10%. At −20% throughput, no plan fits within the 72-GPU quota.
@@ -122,6 +137,7 @@ The adaptive plan is the Solver plan, rescaled every hour by actual/forecast dem
 
 - **Data:** Microsoft Azure, *Azure LLM Inference Trace 2024* (CC-BY 4.0). Citation: Stojkovic, Zhang, Goiri, Torrellas, Choukse, "DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency," HPCA 2025.
 - **What the trace lacks:** GPU counts, latency and prices. Throughput, prices, warm-up time, start limits and the cluster quota are planning assumptions. Each is listed in the `Inputs` sheet with its rationale and varied in `Sensitivity`.
-- **What the results describe:** a modeled cluster, not Azure's real operations. "Shortfall" is workload not served within its hour; it would queue, slow down, or go to an external API.
+- **What the results describe:** a modeled cluster, not Azure's real operations. "Shortfall" is workload not served within its hour; it waits in a backlog. Its $9/GPU-hour price is an assumed penalty (risk weight), not a payment.
+- **Validation is limited:** one held-out day (Friday) plus 1,000 simulated days whose error model is estimated from only 4 weekdays. Treat the simulation as scenario analysis of short-term variability, not a measured long-run SLA; holidays, seasonality and week-to-week change are not covered.
 - **Day count:** the conversation trace covers exactly 7 days (Sun May 12 – Sat May 18, 2024, UTC). Our proposal mentioned ~10 days, so we train on Mon–Thu and test on Friday.
 - **Raw data:** the raw CSVs (1.8 GB) are not included in the zip. `R/01_clean_aggregate.R` rebuilds the hourly file from them.

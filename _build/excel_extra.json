@@ -2123,15 +2123,15 @@
  },
  "recommendation": [
   "Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~3.9% on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
-  "Versus a fixed fleet sized for the peak (current practice A): $1,105 less GPU cost per day (23%), about $403k per year for one 72-GPU cluster, while still serving 99.2% of the workload on average.",
+  "Versus a fixed fleet sized for the peak (current practice A): $1,105 less GPU cost per day (23%), about $403k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving 99.2% of the workload on average.",
   "Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): $393 less per day AND better service - coverage 99.2% vs 97.8%, worst-hour shortfall 12% vs 27% on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp. To reach the same coverage, the reactive rule needs 15% headroom and $4,392/day ($746 more).",
-  "If management wants 99% on at least 9 days out of 10, raise the buffer to z = 1.0 (about 6%): $3,725 per day, 94% of days meet 99%.",
+  "Pick the safety buffer by how strict the service promise is (1,000 simulated days). '99% on average': the base plan above, $3,647/day, but only 72% of days reach 99% and the worst hour is 12% short on a bad day. '99% on at least 9 days in 10': buffer z = 1.0 (~6%), $3,725/day, 94% of days. '...and no hour more than 5% short on 9 days in 10': z = 2.0 (~12%), $3,943/day, worst hour 3.6%, still 17% below the fixed fleet. Our default for a customer-facing service is z = 1.0: $78 more per day buys far more reliable days.",
   "Contract layer: if a 24-hour reserved price of $2.00/GPU-hour (vs $3.00 on-demand) is available, reserve 48 GPUs for the base load and plan only the layer above it: $2,583 per day in the Sourcing model, 28% below the all-on-demand plan and 18% below a fixed 66-GPU fleet on the same contract ($3,168)."
  ],
  "rules": [
   [
    "GPUs could start within minutes (lead time 0) instead of ~1 hour",
-   "Reactive autoscaling improves by $112/day (GPU + overflow cost) but the planned approach still wins; faster start-up is worth only $4/day once you plan ahead.",
+   "Reactive autoscaling improves by $112/day (GPU cost + shortfall penalty) but the planned approach still wins; faster start-up is worth only $4/day once you plan ahead.",
    "Sim, lead-time sweep"
   ],
   [

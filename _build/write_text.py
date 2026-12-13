@@ -24,14 +24,18 @@ def fr_get(label, key):
     for r in front:
         if r["label"] == label: return f(r[key])
 z1 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 1.00")), None)
+z2 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 2.00")), None)
 
 re_eq = next((r for r in front if r["group"] == "Reactive" and f(r["coverage_mean"]) >= f(ad["coverage_mean"])), None)
 rec = [
     f"Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~{pct(json.load(open(os.path.join(B,'excel_extra.json')))['grg_starts'][-1]['avg_buffer'])} on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
-    f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster, while still serving {pct(ad['coverage_mean'])} of the workload on average.",
+    f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving {pct(ad['coverage_mean'])} of the workload on average.",
     f"Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): {usd(save_re)} less per day AND better service - coverage {pct(ad['coverage_mean'])} vs {pct(re_['coverage_mean'])}, worst-hour shortfall {pct(ad['worst_p90'],0)} vs {pct(re_['worst_p90'],0)} on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp."
     + (f" To reach the same coverage, the reactive rule needs {pct(f(re_eq['buffer_pct']),0)} headroom and {usd(re_eq['gpu_cost_mean'])}/day ({usd(f(re_eq['gpu_cost_mean']) - f(ad['gpu_cost_mean']))} more)." if re_eq else ""),
-    f"If management wants 99% on at least 9 days out of 10, raise the buffer to z = 1.0 (about {pct(f(z1['buffer_pct']),0)}): {usd(z1['gpu_cost_mean'])} per day, {pct(f(z1['p_meet_99']),0)} of days meet 99%." if z1 else "",
+    (f"Pick the safety buffer by how strict the service promise is (1,000 simulated days). '99% on average': the base plan above, {usd(ad['gpu_cost_mean'])}/day, but only {pct(ad['p_meet_99'],0)} of days reach 99% and the worst hour is {pct(ad['worst_p90'],0)} short on a bad day. "
+     f"'99% on at least 9 days in 10': buffer z = 1.0 (~{pct(f(z1['buffer_pct']),0)}), {usd(z1['gpu_cost_mean'])}/day, {pct(f(z1['p_meet_99']),0)} of days. "
+     f"'...and no hour more than 5% short on 9 days in 10': z = 2.0 (~{pct(f(z2['buffer_pct']),0)}), {usd(z2['gpu_cost_mean'])}/day, worst hour {pct(f(z2['worst_p90']),1)}, still {pct(1 - f(z2['gpu_cost_mean'])/f(fx['gpu_cost_mean']),0)} below the fixed fleet. "
+     f"Our default for a customer-facing service is z = 1.0: {usd(f(z1['gpu_cost_mean']) - f(ad['gpu_cost_mean']))} more per day buys far more reliable days.") if (z1 and z2) else "",
 ]
 inp = {r["name"]: r["value"] for r in rcsv("data/model_inputs.csv")}
 rp2 = next((r for r in sw_src if r["sweep"] == "Reserved price ($/GPU-h)" and abs(f(r["setting"]) - f(inp["PriceRes"])) < 1e-9), None)
@@ -41,9 +45,9 @@ if rp2 and f(rp2["signed"]) > 0.5:
 rec = [r for r in rec if r]
 
 rules = []
-l0r = s_get("GPU start-up lead time", "0 hours", "Reactive", "total_cost_mean"); l1r = s_get("GPU start-up lead time", "1 hour (base)", "Reactive", "total_cost_mean")
+l0r = s_get("GPU start-up lead time", "0 hours", "Reactive", "penalized_cost_mean"); l1r = s_get("GPU start-up lead time", "1 hour (base)", "Reactive", "penalized_cost_mean")
 rules.append(("GPUs could start within minutes (lead time 0) instead of ~1 hour",
-              f"Reactive autoscaling improves by {usd(f(fast['Reactive']['value_per_day']))}/day (GPU + overflow cost) but the planned approach still wins; faster start-up is worth only {usd(f(fast['Adaptive plan']['value_per_day']))}/day once you plan ahead.",
+              f"Reactive autoscaling improves by {usd(f(fast['Reactive']['value_per_day']))}/day (GPU cost + shortfall penalty) but the planned approach still wins; faster start-up is worth only {usd(f(fast['Adaptive plan']['value_per_day']))}/day once you plan ahead.",
               "Sim, lead-time sweep"))
 m10_s = s_get("Whole day above/below forecast", "+10%", "Static plan", "coverage_mean"); m10_a = s_get("Whole day above/below forecast", "+10%", "Adaptive plan", "coverage_mean")
 m11_s = s_get("Whole day above/below forecast", "-11%", "Static plan", "gpu_cost_mean"); m11_a = s_get("Whole day above/below forecast", "-11%", "Adaptive plan", "gpu_cost_mean")

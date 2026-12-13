@@ -1,4 +1,4 @@
-"sweep","setting","policy","gpu_cost_mean","total_cost_mean","coverage_mean","worst_p90","p_meet_99","delay_p90"
+"sweep","setting","policy","gpu_cost_mean","penalized_cost_mean","coverage_mean","worst_p90","p_meet_99","delay_p90"
 "GPU start-up lead time","0 hours","Reactive",4041.9765,4151.94725898469,0.98943147920054,0.182513982510503,0.571,21.7569883689691
 "GPU start-up lead time","0 hours","Adaptive plan",3648.5025,3727.55765579967,0.992417359005419,0.109017047893873,0.757,12.2743551466121
 "GPU start-up lead time","1 hour (base)","Reactive",4040.385,4264.19880812171,0.97848587861204,0.272821678853126,0.125,39.7664078017729

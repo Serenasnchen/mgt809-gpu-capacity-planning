@@ -9,8 +9,18 @@
 #   Adaptive plan - Solver plan rescaled every hour by (actual / forecast) of the
 #                   last 6 hours; starts still need 1 hour (our recommendation)
 #
-# Inputs : data/model_inputs.csv, data/plan_from_excel.csv, data/plans_by_buffer.csv
-#          (all exported from the Excel workbook), data/hourly_conv.csv
+# Inputs : data/model_inputs.csv, data/plan_from_excel.csv (exported from the Excel
+#          workbook; refresh them with R/00_export_from_excel.R after changing Inputs),
+#          data/plans_by_buffer.csv (frontier plans, _build/plans_by_buffer_highs.py),
+#          data/hourly_conv.csv
+#
+# How shortfall is counted (two separate measures, no double counting):
+#   * Penalized cost = GPU cost + PenaltyShort x (work not served within its hour).
+#     PenaltyShort ($9 per GPU-hour of work, = 3x the GPU price) is an ASSUMED risk
+#     weight for making users wait, not a payment to anyone.
+#   * Backlog: the same unserved work waits for the next hour with spare GPUs
+#     (MoWay recursion). "delay" = backlog / active GPUs x 60, i.e. minutes needed to
+#     clear the queue at full speed - a proxy, not a measured user response time.
 # Outputs: output/sim_summary.csv, output/sim_frontier.csv, output/sim_sensitivity.csv,
 #          output/sim_cost_hist.csv, output/backtest_check.csv, output/value_of_fast_start.csv
 #
@@ -22,6 +32,7 @@ S <- 1000                                   # number of simulated days
 
 inp <- read.csv("data/model_inputs.csv", stringsAsFactors = FALSE)
 p <- as.list(setNames(as.numeric(inp$value), inp$name))
+pen <- if (!is.null(p$PenaltyShort) && !is.na(p$PenaltyShort)) p$PenaltyShort else p$PriceAPI  # shortfall penalty
 plan <- read.csv("data/plan_from_excel.csv")
 pbb  <- read.csv("data/plans_by_buffer.csv")
 F24  <- plan$forecast                       # weekday forecast (GPUs) by hour 0-23
@@ -83,17 +94,18 @@ metrics <- function(Dm, r, cols, init = 6) {
   cov <- 1 - unserved / rowSums(Dd)
   worst <- apply(sh / Dd, 1, max)
   h5 <- rowSums(sh / Dd > 0.05)
-  # backlog (MoWay recursion): unserved work waits for the next hour with spare GPUs
+  # backlog (MoWay recursion): unserved work waits for the next hour with spare GPUs.
+  # delay = minutes to clear the backlog at the current fleet size (proxy for waiting)
   b <- rep(0, nrow(Dm)); delay <- rep(0, nrow(Dm))
   for (j in (init + 1):ncol(Dm)) {
     b <- pmax(0, b + Dm[, j] - r$x[, j])
     if (j %in% cols) delay <- pmax(delay, ifelse(r$x[, j] > 0, b / r$x[, j] * 60, 0))
   }
-  data.frame(gpu_cost, total = gpu_cost + p$PriceAPI * unserved, cov, worst, h5, delay)
+  data.frame(gpu_cost, penalized = gpu_cost + pen * unserved, cov, worst, h5, delay)
 }
 
 summ <- function(m) c(gpu_cost_mean = mean(m$gpu_cost), gpu_cost_p90 = unname(quantile(m$gpu_cost, 0.9)),
-                      total_cost_mean = mean(m$total), coverage_mean = mean(m$cov),
+                      penalized_cost_mean = mean(m$penalized), coverage_mean = mean(m$cov),
                       p_meet_99 = mean(m$cov >= p$CovTarget - 1e-12), worst_mean = mean(m$worst),
                       worst_p90 = unname(quantile(m$worst, 0.9)), hours_over5_mean = mean(m$h5),
                       delay_p90 = unname(quantile(m$delay, 0.9)))
@@ -174,7 +186,7 @@ sens <- NULL
 add_s <- function(sweep, setting, pl, m) {
   s <- summ(m)
   sens <<- rbind(sens, data.frame(sweep = sweep, setting = setting, policy = pl, gpu_cost_mean = s["gpu_cost_mean"],
-                                  total_cost_mean = s["total_cost_mean"], coverage_mean = s["coverage_mean"],
+                                  penalized_cost_mean = s["penalized_cost_mean"], coverage_mean = s["coverage_mean"],
                                   worst_p90 = s["worst_p90"], p_meet_99 = s["p_meet_99"], delay_p90 = s["delay_p90"], row.names = NULL))
 }
 for (L in 0:2) for (pl in c("Reactive", "Adaptive plan")) {
@@ -199,9 +211,9 @@ cat("\n=== Sensitivity ===\n"); print(sens, digits = 3)
 # Value of a faster start-up (link to Startup_CPM): lead 0 vs lead 1
 v <- sens[sens$sweep == "GPU start-up lead time", ]
 fast <- data.frame(policy = c("Reactive", "Adaptive plan"),
-                   total_cost_lead1 = v$total_cost_mean[v$setting == "1 hour (base)"],
-                   total_cost_lead0 = v$total_cost_mean[v$setting == "0 hours"])
-fast$value_per_day <- fast$total_cost_lead1 - fast$total_cost_lead0
+                   penalized_cost_lead1 = v$penalized_cost_mean[v$setting == "1 hour (base)"],
+                   penalized_cost_lead0 = v$penalized_cost_mean[v$setting == "0 hours"])
+fast$value_per_day <- fast$penalized_cost_lead1 - fast$penalized_cost_lead0
 write.csv(fast, "output/value_of_fast_start.csv", row.names = FALSE)
 print(fast)
 

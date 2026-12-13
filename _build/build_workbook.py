@@ -132,8 +132,10 @@ steps = [
     ("1. Inputs", "All assumptions (blue cells on yellow). Change them here; every sheet updates."),
     ("2. Solver models", "Each green-shaded range is a Solver decision. Open Data > Solver on that sheet: the model is already saved there. Click Solve."),
     ("3. Order", "Forecast -> Buffer_GRG (solve) -> Plan_MILP (solve) -> LP_Shadow / MaxMin / Sourcing (solve) -> Backtest_Fri updates automatically."),
-    ("4. Simulation", "R/03_simulation.R reads data/plan_from_excel.csv and runs 1,000 demand scenarios. Results are pasted in Sim_Results and Sensitivity."),
-    ("5. Solver add-in", "File > Options > Add-ins > Manage Excel Add-ins > Go > tick Solver Add-in. Integer models are saved with Integer Optimality = 0.1% (about 20 seconds each)."),
+    ("4. Simulation", "R/03_simulation.R reads data/plan_from_excel.csv and runs 1,000 demand scenarios. Results are pasted in Sim_Results and Sensitivity (Part B)."),
+    ("5. Live vs pasted", "LIVE formulas (update when you change Inputs and re-solve): Forecast, Buffer_GRG, Plan_MILP, LP_Shadow, MaxMin, Sourcing, Reactive_Evo, Backtest_Fri, Startup_CPM and the 'Real Friday' table on Dashboard. PASTED snapshot from R: Sim_Results, Sensitivity Parts A-B, and the simulation tables on Dashboard."),
+    ("6. Refresh the simulation", "After changing Inputs: re-solve Buffer_GRG and Plan_MILP, save, then in R run R/00_export_from_excel.R (reads sheet Export_for_R), R/02_forecast.R and R/03_simulation.R. New results appear in output/*.csv."),
+    ("7. Solver add-in", "File > Options > Add-ins > Manage Excel Add-ins > Go > tick Solver Add-in. Integer models are saved with Integer Optimality = 0.1% (about 20 seconds each)."),
 ]
 for a, b in steps:
     put(ws, f"B{r}", a, bold=True); put(ws, f"C{r}", b); ws.merge_cells(f"C{r}:E{r}"); r += 1
@@ -172,30 +174,34 @@ for line in [
     "Citation: Stojkovic et al., 'DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency', HPCA 2025.",
     "The trace has no GPU counts, latency, or prices. GPU throughput, prices and start-up limits are planning assumptions (sheet Inputs),",
     "and every one of them is varied in the Sensitivity sheet. Results describe a modeled cluster, not Azure's real operations.",
-    "Shortfall = workload that could not be served within its hour (it would queue, slow down, or be sent to an external API).",
+    "Shortfall = workload that could not be served within its hour. It waits in a backlog (service measure) and is priced at an ASSUMED penalty of $9 per GPU-hour (risk weight, not a payment).",
+    "Validation is limited: one held-out day (Friday) plus 1,000 simulated days built from 4 weekdays of errors. Holidays, seasonality and week-to-week change are not covered.",
+    "Annual figures (x365) assume every day looks like this test week, with the same demand pattern and prices.",
 ]:
     put(ws, f"B{r}", line); r += 1
 
 # ======================================================================== INPUTS
 ws = sheet("Inputs", "Inputs - all assumptions in one place",
-           "Blue numbers are assumptions you can change. Named cells (e.g. PriceGPU) are used by every other sheet.",
+           "Blue numbers are assumptions you can change. Named cells (e.g. PriceGPU) are used by every other sheet. One 'GPU' = one NVIDIA H200 (141 GB) serving one full copy of a 70B-parameter model in FP8.",
            {"A": 3, "B": 24, "C": 34, "D": 12, "E": 18, "F": 90}, tab="FFC000")
 header(ws, 4, 2, ["Section", "Parameter", "Value", "Unit", "Source / rationale"])
 params = [
     ("Workload", "PrefillTPS", "Prompt (input) tokens per second, per GPU", 3500, "tokens/s", "int",
-     "First-principles estimate for a 70B-parameter model on one H100: ~990 TFLOPS dense BF16, ~140 GFLOP per token, ~50% efficiency."),
+     "Hardware: one H200 (141 GB) holds a 70B model in FP8 (~70 GB of weights) with ~60 GB left for the KV cache (~100 concurrent requests of the trace's ~1,700-token average), so one GPU = one model copy and capacity grows one GPU at a time. (A 70B model in BF16 needs ~140 GB and would not fit on one 80 GB H100.) Prefill: ~140 GFLOP per token; 3,500 tokens/s uses ~490 TFLOPS, about 25% of the H200's ~2,000 TFLOPS dense FP8 peak - conservative."),
     ("Workload", "DecodeTPS", "Generated (output) tokens per second, per GPU", 400, "tokens/s", "int",
-     "Decoding is memory-bandwidth bound; with continuous batching a 70B model sustains a few hundred output tokens/s per GPU."),
+     "Decoding is memory-bandwidth bound: each step reads ~70 GB of FP8 weights at 4.8 TB/s (~15 ms), so a batch of ~8 requests gives ~500 tokens/s; 400 leaves room for KV-cache reads and a per-user speed target. Varied +/-20% in Sensitivity."),
     ("Workload", "Util", "Target utilization", 0.80, "share", "pct",
      "Plan GPUs to be at most 80% busy. Data sheet: 10-minute bursts average 6.6% above the hourly mean (90th pct 10%)."),
     ("Workload", "Scale", "Scale factor on the sampled trace", 1.0, "x", "2",
      "The public trace is a sample of production traffic; we treat it as the workload of one cluster."),
     ("Cost", "PriceGPU", "On-demand GPU price", 3.00, "$/GPU-hour", "usd2",
-     "Typical on-demand cloud H100 price range is about $2-4 per GPU-hour (2025-26). Varied in Sensitivity."),
+     "Assumed 2026 on-demand price for one H200 (specialist GPU clouds list H100/H200-class GPUs at roughly $2-4+ per GPU-hour; hyperscalers charge more). Every $ result scales with this price; % savings stay the same if the other prices move with it."),
     ("Cost", "WarmUp", "Billed start-up time per new GPU", 0.5, "GPU-hours", "2",
-     "A new GPU is paid while it boots and loads ~140 GB of model weights (~30 min) before it can serve."),
-    ("Cost", "PriceAPI", "Overflow price (external LLM API)", 9.00, "$/GPU-hour of work", "usd2",
-     "Work we cannot serve can be sent to a partner API at 3x our own GPU cost. Also used to price shortfall."),
+     "A new GPU is paid while it is allocated, boots and loads ~70 GB of FP8 model weights (~30 min, see Startup_CPM) before it can serve."),
+    ("Cost", "PriceAPI", "Price of sending work to a partner LLM API", 9.00, "$/GPU-hour of work", "usd2",
+     "Sourcing sheet only: a real purchase option (3x our own GPU cost)."),
+    ("Cost", "PenaltyShort", "Shortfall penalty (assumed risk weight)", 9.00, "$/GPU-hour of unserved work", "usd2",
+     "NOT a payment: the value we put on work not served within its hour (users wait). Set equal to the API price (3x GPU cost). Used by Buffer_GRG (newsvendor underage cost), Backtest_Fri and the R simulation ('GPU cost + shortfall penalty'). The same unserved work is also tracked as a backlog that waits for spare GPUs - a separate service measure, not a second cost."),
     ("Cost", "APIShare", "Max share of an hour the API partner accepts", 0.10, "share", "pct", "Sourcing sheet only."),
     ("Cost", "PriceRes", "Reserved (committed) GPU price", 2.00, "$/GPU-hour", "usd2",
      "~33% discount for committing to pay all 24 hours. Sourcing sheet only."),
@@ -395,12 +401,12 @@ ws.add_chart(ch, "O53")
 
 # ======================================================================== BUFFER_GRG
 ws = sheet("Buffer_GRG", "Buffer_GRG - how much safety buffer per hour? (GRG Nonlinear + MultiStart)",
-           "Capacity K = forecast x (1 + buffer). Expected unserved work for normal errors = sigma x [phi(z) - z(1 - Phi(z))]. Minimize GPU cost + expected overflow cost, subject to expected daily coverage >= target.",
+           "Capacity K = forecast x (1 + buffer). Expected unserved work for normal errors = sigma x [phi(z) - z(1 - Phi(z))]. Minimize GPU cost + expected shortfall penalty (PenaltyShort, an assumed risk weight), subject to expected daily coverage >= target.",
            {"A": 8, "B": 11, "C": 11, "D": 10, "E": 11, "F": 9, "G": 11, "H": 12, "I": 11, "J": 12, "K": 11, "L": 12, "M": 3, "N": 34, "O": 12}, tab="5B9BD5")
 put(ws, "B4", "GPU price $/h", bold=True); put(ws, "C4", "=PriceGPU", "box", "usd2")
-put(ws, "B5", "Overflow $/h", bold=True); put(ws, "C5", "=PriceAPI", "box", "usd2")
+put(ws, "B5", "Shortfall penalty $/h", bold=True); put(ws, "C5", "=PenaltyShort", "box", "usd2")
 put(ws, "B6", "Coverage target", bold=True); put(ws, "C6", "=CovTarget", "box", "pct")
-header(ws, 8, 1, ["Hour", "Forecast F", "Error s.d. %", "Sigma (GPUs)", "Buffer %", "z = buffer / sigma", "Capacity K", "Exp. unserved", "GPU cost", "Exp. overflow cost", "Total exp. cost", "Exp. coverage (hour)"], height=45)
+header(ws, 8, 1, ["Hour", "Forecast F", "Error s.d. %", "Sigma (GPUs)", "Buffer %", "z = buffer / sigma", "Capacity K", "Exp. unserved", "GPU cost", "Exp. shortfall penalty", "Total exp. cost", "Exp. coverage (hour)"], height=45)
 for h in HOURS:
     rr = 9 + h
     put(ws, f"A{rr}", h)
@@ -680,7 +686,7 @@ ws = sheet("Backtest_Fri", "Backtest_Fri - replay all four policies on the real 
            "Thursday runs as a warm-up so every policy enters Friday in its own natural state. Shortfall carries over as a backlog (MoWay recursion): backlog = MAX(0, backlog + demand - capacity).",
            {"A": 11, "B": 6, "C": 9, "D": 9, "E": 8, "F": 8, "G": 8, "H": 8}, tab="00B050")
 pars = [(4, "GPU price", "=PriceGPU", "usd2"), (5, "Warm-up GPU-h", "=WarmUp", "2"), (6, "Max starts/h", "=MaxStarts", "int"),
-        (7, "Quota", "=ClusterCap", "int"), (8, "API $/GPU-h", "=PriceAPI", "usd2"), (9, "Fixed fleet N", "=FixedN", "int"),
+        (7, "Quota", "=ClusterCap", "int"), (8, "Penalty $/GPU-h", "=PenaltyShort", "usd2"), (9, "Fixed fleet N", "=FixedN", "int"),
         (10, "Reactive h", "=ReactH", "pct"), (11, "Reactive g", "=ReactG", "3"), (12, "Reactive d", "=ReactD", "pct"),
         (13, "Adaptive d", "=AdaptD", "pct"), (14, "Adaptive min", "=AdaptLo", "2"), (15, "Adaptive max", "=AdaptHi", "2")]
 for rr, lab, f, fmt in pars:
@@ -697,8 +703,8 @@ X = {"Fixed": "H", "Reactive": "L", "Static plan": "N", "Adaptive plan": "S"}
 Y = {"Fixed": None, "Reactive": "M", "Static plan": "O", "Adaptive plan": "T"}
 SH = {"Fixed": "U", "Reactive": "V", "Static plan": "W", "Adaptive plan": "X"}
 DL = {"Fixed": "AC", "Reactive": "AD", "Static plan": "AE", "Adaptive plan": "AF"}
-mrows = ["GPU-hours paid", "GPU cost", "Unserved work (GPU-h)", "Overflow cost (API price)", "Total cost", "Daily coverage",
-         "Worst-hour shortfall", "Hours with shortfall > 5%", "Max backlog delay (minutes)", "GPU cost saving vs fixed"]
+mrows = ["GPU-hours paid", "GPU cost", "Unserved work (GPU-h)", "Shortfall penalty (assumed)", "GPU cost + shortfall penalty", "Daily coverage",
+         "Worst-hour shortfall", "Hours with shortfall > 5%", "Backlog clearing time, max (min, proxy)", "GPU cost saving vs fixed"]
 fmts = ["1", "usd", "1", "usd", "usd", "pct2", "pct", "int", "1", "pct"]
 for i, lab in enumerate(mrows):
     rr = 5 + i
@@ -776,17 +782,17 @@ ws.add_chart(ch, "L3")
 
 # ======================================================================== SIM_RESULTS
 ws = sheet("Sim_Results", "Sim_Results - Monte Carlo: 1,000 uncertain days (R/03_simulation.R, set.seed(809))",
-           "Demand = forecast x (1 + day shock + hour noise); day shock ~ N(0, s_day), hour noise ~ N(0, s_hour). Each scenario runs 2 days; day 2 is measured so every policy starts in its own state.",
+           "VALUES PASTED FROM R (snapshot of the delivered run, not live formulas). Demand = forecast x (1 + day shock + hour noise), errors estimated from only 4 weekdays: a scenario analysis of short-term variability, not a measured long-run SLA.",
            {"A": 3, "B": 40, "C": 14, "D": 14, "E": 14, "F": 14, "G": 14, "H": 3, "I": 14, "J": 14, "K": 14, "L": 14, "M": 14}, tab="00B050")
 put(ws, "B4", "Policy comparison (averages over 1,000 days unless noted)", "sec")
 if sim_summary:
     pols = [r_["policy"] for r_ in sim_summary]
     header(ws, 5, 2, ["Metric"] + pols, height=30)
     metrics = [("gpu_cost_mean", "GPU cost per day (mean)", "usd"), ("gpu_cost_p90", "GPU cost per day (90th pct)", "usd"),
-               ("total_cost_mean", "GPU + overflow cost per day (mean)", "usd"), ("coverage_mean", "Daily coverage (mean)", "pct2"),
+               ("penalized_cost_mean", "GPU cost + shortfall penalty (mean)", "usd"), ("coverage_mean", "Daily coverage (mean)", "pct2"),
                ("p_meet_99", "Share of days meeting 99%", "pct"), ("worst_mean", "Worst-hour shortfall (mean)", "pct"),
                ("worst_p90", "Worst-hour shortfall (90th pct)", "pct"), ("hours_over5_mean", "Hours with shortfall > 5% (mean)", "2"),
-               ("delay_p90", "Max backlog delay, minutes (90th pct)", "1"), ("saving_vs_fixed", "GPU cost saving vs fixed fleet", "pct")]
+               ("delay_p90", "Backlog clearing time, max (min, 90th pct; proxy)", "1"), ("saving_vs_fixed", "GPU cost saving vs fixed fleet", "pct")]
     for i, (key, lab, fmt) in enumerate(metrics):
         rr = 6 + i
         put(ws, f"B{rr}", lab, "box")
@@ -879,7 +885,7 @@ for fpath, heads, keys, fmts_ in SWEEP_FILES:
 note(ws, f"B{rr}", "Solver codes: 0 = optimal; 14 = integer optimum within 0.1% tolerance; 5 = infeasible (no plan meets the rules).")
 note(ws, f"B{rr+1}", "HiGHS = same Plan_MILP model solved exactly in Python (_build/plans_by_buffer_highs.py): Excel took >10 min at z = 0.5. Check: z = 0 gives $3,469.50 in both; z = 0.25 gives $3,522.00 in Excel vs $3,520.50 exact.")
 rr += 2
-put(ws, "K4", "B. Re-running the simulation (R)", "sec")
+put(ws, "K4", "B. Re-running the simulation (R) - values pasted from output/sim_sensitivity.csv", "sec")
 rr2 = 5
 if sim_sens:
     groups = []
@@ -889,7 +895,7 @@ if sim_sens:
         groups[-1][1].append(r_)
     for gname, items in groups:
         put(ws, f"K{rr2}", gname, bold=True); rr2 += 1
-        header(ws, rr2, 11, ["Setting", "Policy", "GPU cost", "Coverage", "Worst hr P90", "Days >= 99%", "Delay P90 (min)"], height=30); rr2 += 1
+        header(ws, rr2, 11, ["Setting", "Policy", "GPU cost", "Coverage", "Worst hr P90", "Days >= 99%", "Backlog clear P90 (min)"], height=30); rr2 += 1
         for it in items:
             vals = [it["setting"], it["policy"], float(it["gpu_cost_mean"]), float(it["coverage_mean"]), float(it["worst_p90"]), float(it["p_meet_99"]), float(it["delay_p90"])]
             for j, (v, fmt) in enumerate(zip(vals, [None, None, "usd", "pct2", "pct", "pct", "1"])):
@@ -916,7 +922,7 @@ put(ws, "B5", "GPU starts per day (Plan_MILP)", bold=True); put(ws, "C5", "=Plan
 header(ws, 7, 1, ["ID", "Activity (one GPU joining the cluster)", "Predecessors", "Normal (min)", "Fastest (min)", "Max cut", "$ per min cut (per start)",
                   "Cut [decision]", "Duration", "Start [decision]", "Finish", "", "ES normal", "EF normal"], height=45)
 acts = [("A", "Request and allocate a GPU VM", "-", 8, 3, 0.60), ("B", "Boot OS and GPU drivers", "A", 4, 2, 0.20),
-        ("C", "Pull serving container image", "B", 5, 1, 0.10), ("D", "Download model weights (~140 GB)", "B", 12, 3, 0.25),
+        ("C", "Pull serving container image", "B", 5, 1, 0.10), ("D", "Download model weights (~70 GB, FP8)", "B", 12, 3, 0.25),
         ("E", "Load weights into GPU memory", "C, D", 6, 2, 0.40), ("F", "Warm-up / compile CUDA graphs", "E", 3, 1, 0.30),
         ("G", "Health check, join load balancer", "F", 2, 1, 0.05)]
 for i, (aid, nm_, pred, nrm, fast, cost) in enumerate(acts):
@@ -997,7 +1003,28 @@ if sim_summary:
         put(ws, f"B{rr}", lab, "box")
         for j, r_ in enumerate(sim_summary):
             put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!{CL(3+j)}{6 + [m[0] for m in metrics].index(key)}", "key", fmt)
-r2 = r1 + 9
+rk = r1 + 9
+put(ws, f"B{rk}", "Pick the safety buffer by how strict the service promise is (adaptive plan, 1,000 simulated days)", "sec")
+header(ws, rk + 1, 2, ["Service promise -> policy", "GPU cost / day", "Saving vs fixed", "Days meeting 99%", "Worst hour short (90th pct)"], height=30)
+_mk = [m[0] for m in metrics] if sim_summary else []
+def _srow(key): return 6 + _mk.index(key)
+def _frow(label):
+    for i_, r_ in enumerate(sim_frontier):
+        if r_["label"] == label: return 20 + i_
+    return None
+risk_rows = [("99% on average -> base plan (GRG buffer, ~3.9%)", f"=Sim_Results!F{_srow('gpu_cost_mean')}", f"=Sim_Results!F{_srow('p_meet_99')}", f"=Sim_Results!F{_srow('worst_p90')}")]
+for lab_, fl_ in [("99% on at least 9 days in 10 -> buffer z = 1.0 (~6%)", "Adaptive plan, z = 1.00"),
+                  ("...and worst hour <= 5% short on 9 days in 10 -> z = 2.0 (~12%)", "Adaptive plan, z = 2.00")]:
+    fr_ = _frow(fl_)
+    if fr_: risk_rows.append((lab_, f"=Sim_Results!D{fr_}", f"=Sim_Results!G{fr_}", f"=Sim_Results!F{fr_}"))
+risk_rows.append(("Current practice A: fixed fleet (66 GPUs)", f"=Sim_Results!C{_srow('gpu_cost_mean')}", f"=Sim_Results!C{_srow('p_meet_99')}", f"=Sim_Results!C{_srow('worst_p90')}"))
+for i_, (lab_, fc_, fp_, fw_) in enumerate(risk_rows):
+    rr = rk + 2 + i_
+    put(ws, f"B{rr}", lab_, "box"); put(ws, f"C{rr}", fc_, "key", "usd")
+    put(ws, f"D{rr}", f"=1-C{rr}/Sim_Results!C{_srow('gpu_cost_mean')}", "key", "pct")
+    put(ws, f"E{rr}", fp_, "key", "pct"); put(ws, f"F{rr}", fw_, "key", "pct")
+note(ws, f"B{rk + 2 + len(risk_rows)}", "Simulation values are pasted from R (scenario analysis from 4 weekdays of forecast errors, not a measured SLA).")
+r2 = rk + 4 + len(risk_rows)
 put(ws, f"B{r2}", "Supporting results (each from its own Solver model)", "sec")
 sup = [("Core plan cost (Plan_MILP)", "=Plan_MILP!M36", "usd"), ("Saving vs fixed fleet (plan)", "=Plan_MILP!R13", "pct"),
        ("Optimal safety buffer, avg (Buffer_GRG)", "=Buffer_GRG!O6", "pct"),
@@ -1040,8 +1067,22 @@ if sim_frontier:
     ws.add_chart(sc, "H22")
 
 # order sheets
+# ======================================================================== EXPORT_FOR_R
+ws = sheet("Export_for_R", "Export_for_R - what R reads (live formulas; used by R/00_export_from_excel.R)",
+           "Do not edit. After changing Inputs and re-solving, save the workbook and run R/00_export_from_excel.R to refresh data/model_inputs.csv and data/plan_from_excel.csv.",
+           {"A": 16, "B": 14, "C": 3, "D": 8, "E": 12, "F": 12, "G": 12, "H": 12, "I": 13, "J": 10, "K": 10}, tab="7F7F7F")
+header(ws, 4, 1, ["name", "value"], height=20)
+for i_, nm_ in enumerate(PROW.keys()):
+    put(ws, f"A{5+i_}", nm_, "box"); put(ws, f"B{5+i_}", f"={nm_}", "box", "0.0000")
+header(ws, 4, 4, ["hour", "forecast", "sd_total", "sd_hour", "buffer", "demand_plan", "x", "y"], height=20)
+for h in HOURS:
+    rr = 5 + h
+    for j_, f_ in enumerate([h, f"=Buffer_GRG!B{9+h}", f"=Buffer_GRG!C{9+h}", f"=Forecast!Y{8+h}", f"=Buffer_GRG!E{9+h}",
+                             f"=Plan_MILP!B{12+h}", f"=Plan_MILP!D{12+h}", f"=Plan_MILP!C{12+h}"]):
+        put(ws, f"{CL(4+j_)}{rr}", f_, "box", "0.0000" if j_ else None)
+
 order = ["README", "Dashboard", "Inputs", "Data", "Forecast", "Buffer_GRG", "Plan_MILP", "LP_Shadow", "MaxMin", "Sourcing",
-         "Reactive_Evo", "Backtest_Fri", "Sim_Results", "Sensitivity", "Startup_CPM"]
+         "Reactive_Evo", "Backtest_Fri", "Sim_Results", "Sensitivity", "Startup_CPM", "Export_for_R"]
 wb._sheets = [wb[n] for n in order]
 wb.active = 1
 for w_ in wb.worksheets:
