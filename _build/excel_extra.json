@@ -1,0 +1,2168 @@
+{
+ "grg_starts": [
+  {
+   "start": 0.3,
+   "objective": 3674.5410749027765,
+   "avg_buffer": 0.038644540825073515,
+   "coverage": 0.990000000000002,
+   "code": 1
+  },
+  {
+   "start": -0.1,
+   "objective": 3674.5405079279685,
+   "avg_buffer": 0.03864426554775835,
+   "coverage": 0.9899999632041809,
+   "code": 1
+  },
+  {
+   "start": 0,
+   "objective": 3674.540287165572,
+   "avg_buffer": 0.03864423881516932,
+   "coverage": 0.9899999756943152,
+   "code": 0
+  }
+ ],
+ "maxmin_alt_cov": [
+  0.9660893066735291,
+  0.8764336024854164,
+  0.9031896282407652,
+  0.9927435777577971,
+  1.0,
+  0.9986851087649067,
+  0.9652290078997816,
+  0.901232366898782,
+  0.9035436791634692,
+  0.9929512787244025,
+  1.0,
+  0.998046082878539,
+  0.9962023213691111,
+  0.9203817509807674,
+  0.9099560555870463,
+  0.9755006627951748,
+  0.9954571088553458,
+  0.9872721307048187,
+  0.9988430044160864,
+  0.9925583331901511,
+  0.9921544353404707,
+  0.9965323376601825,
+  1.0,
+  0.9806589476180888
+ ],
+ "maxmin_alt": {
+  "cost": 3492.0,
+  "cov": 0.9654205302470942,
+  "worst": 0.8764336024854164,
+  "h93": 6
+ },
+ "maxmin_highs_check": {
+  "worst": 0.9463029489213545,
+  "cov": 0.9584517347223235,
+  "cost": 3487.5
+ },
+ "shadow": [
+  {
+   "label": "Daily coverage constraint (F36 <= F38)",
+   "value": -3.75,
+   "meaning": "Allowing one more GPU-hour of shortfall in the day saves $3.75. Raising coverage by 0.1 point (about 1.2 GPU-hours) costs about $4.50 per day."
+  },
+  {
+   "label": "GPUs available at 6:00 (ramp)",
+   "value": -2.25000000000001,
+   "meaning": "One extra GPU already running when hour 6:00 starts would save $2.25: ramps are expensive because GPUs must be started (and paid) an hour early."
+  },
+  {
+   "label": "GPUs available at 0:00 (ramp)",
+   "value": -2.25,
+   "meaning": "One extra GPU already running when hour 0:00 starts would save $2.25: ramps are expensive because GPUs must be started (and paid) an hour early."
+  },
+  {
+   "label": "Start limit, hour 2:00 (reduced cost)",
+   "value": 1.5,
+   "meaning": "Being allowed one more GPU start at 2:00 is worth $1.50 per day: this is where the 6-starts-per-hour limit binds."
+  },
+  {
+   "label": "Start limit, hour 3:00 (reduced cost)",
+   "value": 1.5,
+   "meaning": "Being allowed one more GPU start at 3:00 is worth $1.50 per day: this is where the 6-starts-per-hour limit binds."
+  }
+ ],
+ "lp_raw": [
+  {
+   "section": "var",
+   "cell": "$C$12",
+   "name": "Starts y",
+   "nums": [
+    4.98650427902844,
+    0.0,
+    1.5,
+    1.77635683940025e-15,
+    0.749999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$12",
+   "name": "Active x",
+   "nums": [
+    43.7297327372261,
+    0.0,
+    3.0,
+    0.750000000000001,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$13",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    1.5,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$13",
+   "name": "Active x",
+   "nums": [
+    48.7162370162546,
+    0.0,
+    3.0,
+    1.77635683940025e-15,
+    0.749999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$14",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$14",
+   "name": "Active x",
+   "nums": [
+    48.7162370162546,
+    0.0,
+    3.0,
+    1.77635683940025e-15,
+    3.75
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$15",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$15",
+   "name": "Active x",
+   "nums": [
+    44.3216163627853,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$16",
+   "name": "Starts y",
+   "nums": [
+    3.18892315127636,
+    0.0,
+    1.5,
+    1.5,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$16",
+   "name": "Active x",
+   "nums": [
+    41.8703248589922,
+    0.0,
+    3.0,
+    2.25,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$17",
+   "name": "Starts y",
+   "nums": [
+    6.0,
+    -0.750000000000008,
+    1.5,
+    0.750000000000008,
+    1e+30
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$17",
+   "name": "Active x",
+   "nums": [
+    45.0592480102686,
+    0.0,
+    3.0,
+    1.50000000000001,
+    2.24999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$18",
+   "name": "Starts y",
+   "nums": [
+    6.0,
+    -7.32747196252603e-15,
+    1.5,
+    7.32747196252603e-15,
+    1e+30
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$18",
+   "name": "Active x",
+   "nums": [
+    51.0592480102686,
+    0.0,
+    3.0,
+    0.750000000000008,
+    2.24999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$19",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    0.749999999999996,
+    1.5,
+    1e+30,
+    0.749999999999996
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$19",
+   "name": "Active x",
+   "nums": [
+    57.0592480102686,
+    0.0,
+    3.0,
+    7.32747196252603e-15,
+    2.24999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$20",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$20",
+   "name": "Active x",
+   "nums": [
+    57.0592480102686,
+    0.0,
+    3.0,
+    7.32747196252603e-15,
+    0.749999999999996
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$21",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$21",
+   "name": "Active x",
+   "nums": [
+    53.3762341975999,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$22",
+   "name": "Starts y",
+   "nums": [
+    1.12907596569625,
+    0.0,
+    1.5,
+    1.5,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$22",
+   "name": "Active x",
+   "nums": [
+    48.9688111536954,
+    0.0,
+    3.0,
+    2.25,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$23",
+   "name": "Starts y",
+   "nums": [
+    6.0,
+    -0.749999999999997,
+    1.5,
+    0.749999999999997,
+    1e+30
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$23",
+   "name": "Active x",
+   "nums": [
+    50.0978871193916,
+    0.0,
+    3.0,
+    1.5,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$24",
+   "name": "Starts y",
+   "nums": [
+    3.41900456460775,
+    0.0,
+    1.5,
+    1.49999999999999,
+    1.77635683940025e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$24",
+   "name": "Active x",
+   "nums": [
+    56.0978871193916,
+    0.0,
+    3.0,
+    0.749999999999997,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$25",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    0.749999999999999,
+    1.5,
+    1e+30,
+    0.749999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$25",
+   "name": "Active x",
+   "nums": [
+    59.5168916839994,
+    0.0,
+    3.0,
+    1.49999999999999,
+    1.77635683940025e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$26",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$26",
+   "name": "Active x",
+   "nums": [
+    59.5168916839994,
+    0.0,
+    3.0,
+    1.49999999999999,
+    1.77635683940025e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$27",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$27",
+   "name": "Active x",
+   "nums": [
+    58.4315338512161,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$28",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$28",
+   "name": "Active x",
+   "nums": [
+    53.2418720289652,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$29",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$29",
+   "name": "Active x",
+   "nums": [
+    50.64459782158,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$30",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$30",
+   "name": "Active x",
+   "nums": [
+    50.0579167886644,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$31",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$31",
+   "name": "Active x",
+   "nums": [
+    48.3598780997834,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$32",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$32",
+   "name": "Active x",
+   "nums": [
+    43.340026984049,
+    0.0,
+    3.0,
+    0.750000000000001,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$33",
+   "name": "Starts y",
+   "nums": [
+    0.0,
+    1.5,
+    1.5,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$33",
+   "name": "Active x",
+   "nums": [
+    37.1287499679885,
+    0.0,
+    3.0,
+    0.750000000000002,
+    3.0
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$34",
+   "name": "Starts y",
+   "nums": [
+    3.27278517501475,
+    0.0,
+    1.5,
+    1.5,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$34",
+   "name": "Active x",
+   "nums": [
+    34.4569475622114,
+    0.0,
+    3.0,
+    2.25,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$C$35",
+   "name": "Starts y",
+   "nums": [
+    6.0,
+    -0.750000000000001,
+    1.5,
+    0.750000000000001,
+    1e+30
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$D$35",
+   "name": "Active x",
+   "nums": [
+    37.7297327372261,
+    0.0,
+    3.0,
+    1.5,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$12",
+   "name": "Shortfall u",
+   "nums": [
+    0.779609932199563,
+    0.0,
+    0.0,
+    2.25,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$13",
+   "name": "Shortfall u",
+   "nums": [
+    0.346236031400494,
+    0.0,
+    0.0,
+    0.749999999999999,
+    1.77635683940025e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$14",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.77635683940025e-15,
+    0.0,
+    1e+30,
+    1.77635683940025e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$15",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$16",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.25,
+    0.0,
+    1e+30,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$17",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.50000000000001,
+    0.0,
+    1e+30,
+    1.50000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$18",
+   "name": "Shortfall u",
+   "nums": [
+    1.77795392066975,
+    0.0,
+    0.0,
+    2.24999999999999,
+    0.750000000000008
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$19",
+   "name": "Shortfall u",
+   "nums": [
+    1.7491147900795,
+    0.0,
+    0.0,
+    2.24999999999999,
+    7.32747196252603e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$20",
+   "name": "Shortfall u",
+   "nums": [
+    1.59867990426141,
+    0.0,
+    0.0,
+    0.749999999999996,
+    7.32747196252603e-15
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$21",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$22",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.25,
+    0.0,
+    1e+30,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$23",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.5,
+    0.0,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$24",
+   "name": "Shortfall u",
+   "nums": [
+    0.1155936151619,
+    0.0,
+    0.0,
+    2.25,
+    0.749999999999997
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$25",
+   "name": "Shortfall u",
+   "nums": [
+    2.41393206306023,
+    0.0,
+    0.0,
+    1.77635683940025e-15,
+    1.49999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$26",
+   "name": "Shortfall u",
+   "nums": [
+    3.12349589298887,
+    0.0,
+    0.0,
+    1.77635683940025e-15,
+    1.49999999999999
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$27",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$28",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$29",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$30",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$31",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$32",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000001,
+    0.0,
+    1e+30,
+    0.750000000000001
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$33",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    0.750000000000002,
+    0.0,
+    1e+30,
+    0.750000000000002
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$34",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.25,
+    0.0,
+    1e+30,
+    2.25
+   ]
+  },
+  {
+   "section": "var",
+   "cell": "$F$35",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.5,
+    0.0,
+    1e+30,
+    1.5
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$12",
+   "name": "Active x",
+   "nums": [
+    43.7297327372261,
+    -2.25,
+    0.0,
+    0.0170469717210926,
+    1.01349572097156
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$13",
+   "name": "Active x",
+   "nums": [
+    48.7162370162546,
+    -1.5,
+    0.0,
+    4.98650427902844,
+    1.01349572097156
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$14",
+   "name": "Active x",
+   "nums": [
+    48.7162370162546,
+    -0.749999999999999,
+    0.0,
+    2.10688762098226,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$15",
+   "name": "Active x",
+   "nums": [
+    44.3216163627853,
+    0.0,
+    0.0,
+    1e+30,
+    4.39462065346929
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$16",
+   "name": "Active x",
+   "nums": [
+    41.8703248589922,
+    0.0,
+    0.0,
+    1e+30,
+    2.45129150379306
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$17",
+   "name": "Active x",
+   "nums": [
+    45.0592480102686,
+    -1.5,
+    0.0,
+    3.18892315127636,
+    2.81107684872364
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$18",
+   "name": "Active x",
+   "nums": [
+    51.0592480102686,
+    -2.25000000000001,
+    0.0,
+    0.00568232390703087,
+    0.863906175877172
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$19",
+   "name": "Active x",
+   "nums": [
+    57.0592480102686,
+    -1.50000000000001,
+    0.0,
+    0.0085234858605463,
+    1.1913033499379
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$20",
+   "name": "Active x",
+   "nums": [
+    57.0592480102686,
+    -0.750000000000004,
+    0.0,
+    0.0170469717210926,
+    1.33421649146509
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$21",
+   "name": "Active x",
+   "nums": [
+    53.3762341975999,
+    0.0,
+    0.0,
+    1e+30,
+    3.68301381266873
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$22",
+   "name": "Active x",
+   "nums": [
+    48.9688111536954,
+    0.0,
+    0.0,
+    1e+30,
+    4.40742304390451
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$23",
+   "name": "Active x",
+   "nums": [
+    50.0978871193916,
+    -1.5,
+    0.0,
+    1.12907596569625,
+    4.87092403430375
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$24",
+   "name": "Active x",
+   "nums": [
+    56.0978871193916,
+    -2.25,
+    0.0,
+    0.0170469717210926,
+    1.72066362359484
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$25",
+   "name": "Active x",
+   "nums": [
+    59.5168916839994,
+    -1.5,
+    0.0,
+    3.41900456460775,
+    2.58099543539225
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$26",
+   "name": "Active x",
+   "nums": [
+    59.5168916839994,
+    -0.750000000000001,
+    0.0,
+    1.36521824858549,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$27",
+   "name": "Active x",
+   "nums": [
+    58.4315338512161,
+    0.0,
+    0.0,
+    1e+30,
+    1.08535783278321
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$28",
+   "name": "Active x",
+   "nums": [
+    53.2418720289652,
+    0.0,
+    0.0,
+    1e+30,
+    5.1896618222509
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$29",
+   "name": "Active x",
+   "nums": [
+    50.64459782158,
+    0.0,
+    0.0,
+    1e+30,
+    2.59727420738519
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$30",
+   "name": "Active x",
+   "nums": [
+    50.0579167886644,
+    0.0,
+    0.0,
+    1e+30,
+    0.586681032915664
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$31",
+   "name": "Active x",
+   "nums": [
+    48.3598780997834,
+    0.0,
+    0.0,
+    1e+30,
+    1.69803868888094
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$32",
+   "name": "Active x",
+   "nums": [
+    43.340026984049,
+    0.0,
+    0.0,
+    1e+30,
+    5.0198511157344
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$33",
+   "name": "Active x",
+   "nums": [
+    37.1287499679885,
+    0.0,
+    0.0,
+    1e+30,
+    6.21127701606059
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$34",
+   "name": "Active x",
+   "nums": [
+    34.4569475622114,
+    0.0,
+    0.0,
+    1e+30,
+    2.67180240577706
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$D$35",
+   "name": "Active x",
+   "nums": [
+    37.7297327372261,
+    -1.5,
+    0.0,
+    3.27278517501475,
+    2.72721482498525
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$12",
+   "name": "Shortfall u",
+   "nums": [
+    0.779609932199563,
+    3.75,
+    0.0,
+    1.44585720127172,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$13",
+   "name": "Shortfall u",
+   "nums": [
+    0.346236031400494,
+    3.75,
+    0.0,
+    2.10688762098226,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$14",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.75,
+    0.0,
+    0.0170469717210926,
+    2.10688762098226
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$15",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    4.39462065346929,
+    2.45129150379306
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$16",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.5,
+    0.0,
+    2.45129150379306,
+    2.81107684872364
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$17",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.24999999999999,
+    0.0,
+    0.00568232390703087,
+    0.863906175877172
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$18",
+   "name": "Shortfall u",
+   "nums": [
+    1.77795392066975,
+    3.75,
+    0.0,
+    0.863906175877172,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$19",
+   "name": "Shortfall u",
+   "nums": [
+    1.7491147900795,
+    3.75,
+    0.0,
+    1.1913033499379,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$20",
+   "name": "Shortfall u",
+   "nums": [
+    1.59867990426141,
+    3.75,
+    0.0,
+    1.33421649146509,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$21",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    3.68301381266873,
+    4.40742304390451
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$22",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.5,
+    0.0,
+    1.12907596569625,
+    4.87092403430375
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$23",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.25,
+    0.0,
+    0.0170469717210926,
+    1.12907596569625
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$24",
+   "name": "Shortfall u",
+   "nums": [
+    0.1155936151619,
+    3.75,
+    0.0,
+    2.69508042156578,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$25",
+   "name": "Shortfall u",
+   "nums": [
+    2.41393206306023,
+    3.75,
+    0.0,
+    1.36521824858549,
+    0.0170469717210926
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$26",
+   "name": "Shortfall u",
+   "nums": [
+    3.12349589298887,
+    3.75,
+    0.0,
+    0.0170469717210926,
+    1.36521824858549
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$27",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    1.08535783278321,
+    5.1896618222509
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$28",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    5.1896618222509,
+    2.59727420738519
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$29",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    2.59727420738519,
+    0.586681032915664
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$30",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    0.586681032915664,
+    1.69803868888094
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$31",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    1.69803868888094,
+    5.0198511157344
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$32",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    5.0198511157344,
+    6.21127701606059
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$33",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    3.0,
+    0.0,
+    6.21127701606059,
+    2.67180240577706
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$34",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    1.5,
+    0.0,
+    2.67180240577706,
+    2.72721482498525
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$35",
+   "name": "Shortfall u",
+   "nums": [
+    0.0,
+    2.25,
+    0.0,
+    0.0170469717210926,
+    1.01349572097156
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$12",
+   "name": "Hourly cap",
+   "nums": [
+    2.22546713347129,
+    0.0,
+    0.0,
+    1.44585720127172,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$13",
+   "name": "Hourly cap",
+   "nums": [
+    2.45312365238275,
+    0.0,
+    0.0,
+    2.10688762098226,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$14",
+   "name": "Hourly cap",
+   "nums": [
+    2.43581185081273,
+    0.0,
+    0.0,
+    2.43581185081273,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$15",
+   "name": "Hourly cap",
+   "nums": [
+    2.21608081813926,
+    0.0,
+    0.0,
+    2.21608081813926,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$16",
+   "name": "Hourly cap",
+   "nums": [
+    2.09351624294961,
+    0.0,
+    0.0,
+    2.09351624294961,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$17",
+   "name": "Hourly cap",
+   "nums": [
+    2.25296240051343,
+    0.0,
+    0.0,
+    2.25296240051343,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$18",
+   "name": "Hourly cap",
+   "nums": [
+    2.64186009654692,
+    0.0,
+    0.0,
+    0.863906175877172,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$19",
+   "name": "Hourly cap",
+   "nums": [
+    2.9404181400174,
+    0.0,
+    0.0,
+    1.1913033499379,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$20",
+   "name": "Hourly cap",
+   "nums": [
+    2.9328963957265,
+    0.0,
+    0.0,
+    1.33421649146509,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$21",
+   "name": "Hourly cap",
+   "nums": [
+    2.66881170987999,
+    0.0,
+    0.0,
+    2.66881170987999,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$22",
+   "name": "Hourly cap",
+   "nums": [
+    2.44844055768477,
+    0.0,
+    0.0,
+    2.44844055768477,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$23",
+   "name": "Hourly cap",
+   "nums": [
+    2.50489435596958,
+    0.0,
+    0.0,
+    2.50489435596958,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$24",
+   "name": "Hourly cap",
+   "nums": [
+    2.81067403672768,
+    0.0,
+    0.0,
+    2.69508042156578,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$25",
+   "name": "Hourly cap",
+   "nums": [
+    3.09654118735298,
+    0.0,
+    0.0,
+    0.682609124292747,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$26",
+   "name": "Hourly cap",
+   "nums": [
+    3.13201937884941,
+    0.0,
+    0.0,
+    0.0085234858605463,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$27",
+   "name": "Hourly cap",
+   "nums": [
+    2.92157669256081,
+    0.0,
+    0.0,
+    2.92157669256081,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$28",
+   "name": "Hourly cap",
+   "nums": [
+    2.66209360144826,
+    0.0,
+    0.0,
+    2.66209360144826,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$29",
+   "name": "Hourly cap",
+   "nums": [
+    2.532229891079,
+    0.0,
+    0.0,
+    2.532229891079,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$30",
+   "name": "Hourly cap",
+   "nums": [
+    2.50289583943322,
+    0.0,
+    0.0,
+    2.50289583943322,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$31",
+   "name": "Hourly cap",
+   "nums": [
+    2.41799390498917,
+    0.0,
+    0.0,
+    2.41799390498917,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$32",
+   "name": "Hourly cap",
+   "nums": [
+    2.16700134920245,
+    0.0,
+    0.0,
+    2.16700134920245,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$33",
+   "name": "Hourly cap",
+   "nums": [
+    1.85643749839942,
+    0.0,
+    0.0,
+    1.85643749839942,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$34",
+   "name": "Hourly cap",
+   "nums": [
+    1.72284737811057,
+    0.0,
+    0.0,
+    1.72284737811057,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$H$35",
+   "name": "Hourly cap",
+   "nums": [
+    1.88648663686131,
+    0.0,
+    0.0,
+    1.88648663686131,
+    1e+30
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$12",
+   "name": "Active + starting",
+   "nums": [
+    48.7162370162546,
+    0.0,
+    72.0,
+    1e+30,
+    23.2837629837454
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$13",
+   "name": "Active + starting",
+   "nums": [
+    48.7162370162546,
+    0.0,
+    72.0,
+    1e+30,
+    23.2837629837454
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$14",
+   "name": "Active + starting",
+   "nums": [
+    48.7162370162546,
+    0.0,
+    72.0,
+    1e+30,
+    23.2837629837454
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$15",
+   "name": "Active + starting",
+   "nums": [
+    44.3216163627853,
+    0.0,
+    72.0,
+    1e+30,
+    27.6783836372147
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$16",
+   "name": "Active + starting",
+   "nums": [
+    45.0592480102686,
+    0.0,
+    72.0,
+    1e+30,
+    26.9407519897314
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$17",
+   "name": "Active + starting",
+   "nums": [
+    51.0592480102686,
+    0.0,
+    72.0,
+    1e+30,
+    20.9407519897314
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$18",
+   "name": "Active + starting",
+   "nums": [
+    57.0592480102686,
+    0.0,
+    72.0,
+    1e+30,
+    14.9407519897314
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$19",
+   "name": "Active + starting",
+   "nums": [
+    57.0592480102686,
+    0.0,
+    72.0,
+    1e+30,
+    14.9407519897314
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$20",
+   "name": "Active + starting",
+   "nums": [
+    57.0592480102686,
+    0.0,
+    72.0,
+    1e+30,
+    14.9407519897314
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$21",
+   "name": "Active + starting",
+   "nums": [
+    53.3762341975999,
+    0.0,
+    72.0,
+    1e+30,
+    18.6237658024001
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$22",
+   "name": "Active + starting",
+   "nums": [
+    50.0978871193916,
+    0.0,
+    72.0,
+    1e+30,
+    21.9021128806084
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$23",
+   "name": "Active + starting",
+   "nums": [
+    56.0978871193916,
+    0.0,
+    72.0,
+    1e+30,
+    15.9021128806084
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$24",
+   "name": "Active + starting",
+   "nums": [
+    59.5168916839994,
+    0.0,
+    72.0,
+    1e+30,
+    12.4831083160006
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$25",
+   "name": "Active + starting",
+   "nums": [
+    59.5168916839994,
+    0.0,
+    72.0,
+    1e+30,
+    12.4831083160006
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$26",
+   "name": "Active + starting",
+   "nums": [
+    59.5168916839994,
+    0.0,
+    72.0,
+    1e+30,
+    12.4831083160006
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$27",
+   "name": "Active + starting",
+   "nums": [
+    58.4315338512161,
+    0.0,
+    72.0,
+    1e+30,
+    13.5684661487839
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$28",
+   "name": "Active + starting",
+   "nums": [
+    53.2418720289652,
+    0.0,
+    72.0,
+    1e+30,
+    18.7581279710348
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$29",
+   "name": "Active + starting",
+   "nums": [
+    50.64459782158,
+    0.0,
+    72.0,
+    1e+30,
+    21.3554021784199
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$30",
+   "name": "Active + starting",
+   "nums": [
+    50.0579167886644,
+    0.0,
+    72.0,
+    1e+30,
+    21.9420832113356
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$31",
+   "name": "Active + starting",
+   "nums": [
+    48.3598780997834,
+    0.0,
+    72.0,
+    1e+30,
+    23.6401219002165
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$32",
+   "name": "Active + starting",
+   "nums": [
+    43.340026984049,
+    0.0,
+    72.0,
+    1e+30,
+    28.6599730159509
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$33",
+   "name": "Active + starting",
+   "nums": [
+    37.1287499679885,
+    0.0,
+    72.0,
+    1e+30,
+    34.8712500320115
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$34",
+   "name": "Active + starting",
+   "nums": [
+    37.7297327372261,
+    0.0,
+    72.0,
+    1e+30,
+    34.2702672627738
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$I$35",
+   "name": "Active + starting",
+   "nums": [
+    43.7297327372261,
+    0.0,
+    72.0,
+    1e+30,
+    28.2702672627738
+   ]
+  },
+  {
+   "section": "con",
+   "cell": "$F$36",
+   "name": "Total Shortfall u",
+   "nums": [
+    11.9046161498217,
+    -3.75,
+    11.9046161498217,
+    0.0170469717210926,
+    4.82786412612046
+   ]
+  }
+ ],
+ "cpm": {
+  "shadow": -0.6,
+  "value_reactive": 112.251549137021,
+  "value": 4.28248760833776
+ },
+ "recommendation": [
+  "Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~3.9% on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
+  "Versus a fixed fleet sized for the peak (current practice A): $1,105 less GPU cost per day (23%), about $403k per year for one 72-GPU cluster, while still serving 99.2% of the workload on average.",
+  "Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): $393 less per day AND better service - coverage 99.2% vs 97.8%, worst-hour shortfall 12% vs 27% on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp. To reach the same coverage, the reactive rule needs 15% headroom and $4,392/day ($746 more).",
+  "If management wants 99% on at least 9 days out of 10, raise the buffer to z = 1.0 (about 6%): $3,725 per day, 94% of days meet 99%.",
+  "Contract layer: if a 24-hour reserved price of $2.00/GPU-hour (vs $3.00 on-demand) is available, reserve 48 GPUs for the base load and plan only the layer above it: $2,583 per day in the Sourcing model, 28% below the all-on-demand plan and 18% below a fixed 66-GPU fleet on the same contract ($3,168)."
+ ],
+ "rules": [
+  [
+   "GPUs could start within minutes (lead time 0) instead of ~1 hour",
+   "Reactive autoscaling improves by $112/day (GPU + overflow cost) but the planned approach still wins; faster start-up is worth only $4/day once you plan ahead.",
+   "Sim, lead-time sweep"
+  ],
+  [
+   "The whole day runs above or below the forecast (e.g. Friday was 11% below)",
+   "Never run the static plan alone: at +10% its coverage falls to 93.1% (adaptive: 98.2%); at -11% adaptive saves $285/day by shutting GPUs down.",
+   "Sim, level-shift sweep; Backtest_Fri"
+  ],
+  [
+   "Forecast errors double (new product launch, holiday)",
+   "Adaptive plan coverage drops to 97.4%: raise the buffer z (frontier) or keep a larger floor; the fixed fleet (99.8%) only makes sense if this persists and money is no object.",
+   "Sim, forecast-error sweep"
+  ],
+  [
+   "The cloud lets us start more (or fewer) GPUs per hour",
+   "At 3 starts/hour the plan costs $3,660/day, at 6 $3,602, at 10 $3,600: above about 5 starts/hour the limit hardly matters, because the plan already pre-warms GPUs an hour before each ramp; a tighter limit just forces earlier pre-warming.",
+   "Sensitivity A (Solver re-solves)"
+  ],
+  [
+   "Management tightens the hourly rule (no hour more than 1% short)",
+   "Cost rises only from $3,602 (no hourly rule) to $3,650 per day: protecting every hour is cheap, so keep the hourly measure.",
+   "Sensitivity A; MaxMin"
+  ],
+  [
+   "Reserved (committed) GPU prices change",
+   "The reserved layer shrinks as its price rises ($1.50: 50 GPUs, 45% saving; $2.00: 48 GPUs, 28% saving; $2.25: 45 GPUs, 20% saving; $2.50: 44 GPUs, 13% saving; $2.75: 38 GPUs, 6% saving; $3.00: 20 GPUs, 0% saving). Sign for the base load while reserved GPUs cost clearly less than on-demand; near price parity the contract adds almost nothing.",
+   "Sourcing (binary contract), re-solved"
+  ],
+  [
+   "An external API offers overflow capacity",
+   "Outsourcing peaks barely pays: even at $4.50/GPU-hour the model sends only 2.3 GPU-hours/day to the API; at higher prices none. Pre-warming GPUs is cheaper than buying overflow.",
+   "Sourcing, re-solved"
+  ]
+ ]
+}

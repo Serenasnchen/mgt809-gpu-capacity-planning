@@ -1,0 +1,34 @@
+Microsoft Excel 16.0 Sensitivity Report							
+Worksheet: [in.xlsx]Startup_CPM							
+Report created: 2026/12/12 23:59:28							
+							
+							
+Variable Cells							
+			Final	Reduced	Objective	Allowable	Allowable
+	Cell	Name	Value	Cost	Coefficient	Increase	Decrease
+	$H$8	- Cut [decision]	2	0	0.6	1E+30	0.2
+	$H$9	A Cut [decision]	2	-0.4	0.2	0.4	1E+30
+	$H$10	B Cut [decision]	2	0	0.1	0.25	0.1
+	$H$11	B Cut [decision]	9	-0.25	0.25	0.25	1E+30
+	$H$12	C, D Cut [decision]	4	-0.2	0.4	0.2	1E+30
+	$H$13	E Cut [decision]	2	-0.3	0.3	0.3	1E+30
+	$H$14	F Cut [decision]	1	-0.55	0.05	0.55	1E+30
+	$J$8	- Start [decision]	0	0.6	0	1E+30	0.6
+	$J$9	A Start [decision]	6	0	0	0.2	1E+30
+	$J$10	B Start [decision]	8	0	0	0.2	0.1
+	$J$11	B Start [decision]	8	0	0	0.2	1E+30
+	$J$12	C, D Start [decision]	11	0	0	0.2	1E+30
+	$J$13	E Start [decision]	13	0	0	0.3	1E+30
+	$J$14	F Start [decision]	14	0	0	0.55	1E+30
+							
+Constraints							
+			Final	Shadow	Constraints	Allowable	Allowable
+	Cell	Name	Value	Price	R.H. Side	Increase	Decrease
+	$C$19	A -> B Start of successor	6	0.6	0	3	2
+	$C$20	B -> C Start of successor	8	0.1	0	2	2
+	$C$21	B -> D Start of successor	8	0.5	0	2	2
+	$C$22	C -> E Start of successor	11	0.1	0	2	2
+	$C$23	D -> E Start of successor	11	0.5	0	2	2
+	$C$24	E -> F Start of successor	13	0.6	0	3	2
+	$C$25	F -> G Start of successor	14	0.6	0	3	2
+	$C$27	Start-up time with cuts (finish of G) Start of successor	15	-0.6	15	2	3

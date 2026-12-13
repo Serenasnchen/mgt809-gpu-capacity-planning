@@ -1,0 +1,46 @@
+{
+ "recommendation": [
+  "Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~3.9% on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
+  "Versus a fixed fleet sized for the peak (current practice A): $1,105 less GPU cost per day (23%), about $403k per year for one 72-GPU cluster, while still serving 99.2% of the workload on average.",
+  "Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): $393 less per day AND better service - coverage 99.2% vs 97.8%, worst-hour shortfall 12% vs 27% on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp. To reach the same coverage, the reactive rule needs 15% headroom and $4,392/day ($746 more).",
+  "If management wants 99% on at least 9 days out of 10, raise the buffer to z = 1.0 (about 6%): $3,725 per day, 94% of days meet 99%.",
+  "Contract layer: if a 24-hour reserved price of $2.00/GPU-hour (vs $3.00 on-demand) is available, reserve 48 GPUs for the base load and plan only the layer above it: $2,583 per day in the Sourcing model, 28% below the all-on-demand plan and 18% below a fixed 66-GPU fleet on the same contract ($3,168)."
+ ],
+ "rules": [
+  [
+   "GPUs could start within minutes (lead time 0) instead of ~1 hour",
+   "Reactive autoscaling improves by $112/day (GPU + overflow cost) but the planned approach still wins; faster start-up is worth only $4/day once you plan ahead.",
+   "Sim, lead-time sweep"
+  ],
+  [
+   "The whole day runs above or below the forecast (e.g. Friday was 11% below)",
+   "Never run the static plan alone: at +10% its coverage falls to 93.1% (adaptive: 98.2%); at -11% adaptive saves $285/day by shutting GPUs down.",
+   "Sim, level-shift sweep; Backtest_Fri"
+  ],
+  [
+   "Forecast errors double (new product launch, holiday)",
+   "Adaptive plan coverage drops to 97.4%: raise the buffer z (frontier) or keep a larger floor; the fixed fleet (99.8%) only makes sense if this persists and money is no object.",
+   "Sim, forecast-error sweep"
+  ],
+  [
+   "The cloud lets us start more (or fewer) GPUs per hour",
+   "At 3 starts/hour the plan costs $3,660/day, at 6 $3,602, at 10 $3,600: above about 5 starts/hour the limit hardly matters, because the plan already pre-warms GPUs an hour before each ramp; a tighter limit just forces earlier pre-warming.",
+   "Sensitivity A (Solver re-solves)"
+  ],
+  [
+   "Management tightens the hourly rule (no hour more than 1% short)",
+   "Cost rises only from $3,602 (no hourly rule) to $3,650 per day: protecting every hour is cheap, so keep the hourly measure.",
+   "Sensitivity A; MaxMin"
+  ],
+  [
+   "Reserved (committed) GPU prices change",
+   "The reserved layer shrinks as its price rises ($1.50: 50 GPUs, 45% saving; $2.00: 48 GPUs, 28% saving; $2.25: 45 GPUs, 20% saving; $2.50: 44 GPUs, 13% saving; $2.75: 38 GPUs, 6% saving; $3.00: 20 GPUs, 0% saving). Sign for the base load while reserved GPUs cost clearly less than on-demand; near price parity the contract adds almost nothing.",
+   "Sourcing (binary contract), re-solved"
+  ],
+  [
+   "An external API offers overflow capacity",
+   "Outsourcing peaks barely pays: even at $4.50/GPU-hour the model sends only 2.3 GPU-hours/day to the API; at higher prices none. Pre-warming GPUs is cheaper than buying overflow.",
+   "Sourcing, re-solved"
+  ]
+ ]
+}

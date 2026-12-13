@@ -1,0 +1,11 @@
+# raw trace (1.8 GB) - rebuild with R/01_clean_aggregate.R; download links in README
+data/raw/
+# personal notes (video script, recording guide)
+_for_you/
+# intermediate workbooks and local logs from the build pipeline
+_build/*.xlsx
+_build/solve_log.txt
+~$*
+.Rproj.user/
+.Rhistory
+.RData

@@ -1,0 +1,6 @@
+"model","parameters","train_R2","train_MAPE","CV_MAPE","Friday_MAPE","Friday_bias"
+"Fourier K=2",5,0.631,9.05,9.57,20.48,-11
+"Fourier K=3",7,0.68,8.13,8.65,18.96,-11.07
+"Fourier K=4",9,0.883,4.78,5.93,16.37,-11.17
+"Hour-of-day means (23 dummies)",24,0.901,4.33,5.77,15.61,-11.18
+"Naive: same hour yesterday",0,NA,NA,6.56,12.1,-8.38

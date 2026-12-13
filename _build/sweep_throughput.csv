@@ -1,0 +1,5 @@
+GPU throughput (x baseline),0.8,5184,0.05,0.992165740570782,72,0,5
+GPU throughput (x baseline),0.9,4006.5,0.0359688195317873,0.99,69,47,14
+GPU throughput (x baseline),1,3601.5,0.0420376903066374,0.99,62,41,14
+GPU throughput (x baseline),1.1,3274.5,0.0341694497716445,0.99,55,37,14
+GPU throughput (x baseline),1.2,3001.5,0.0409527265454471,0.99,51,33,14

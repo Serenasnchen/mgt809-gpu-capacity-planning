@@ -1,0 +1,58 @@
+Conversation trace
+  read    1000000 rows
+  read    2000000 rows
+  read    3000000 rows
+  read    4000000 rows
+  read    5000000 rows
+  read    6000000 rows
+  read    7000000 rows
+  read    8000000 rows
+  read    9000000 rows
+  read   10000000 rows
+  read   11000000 rows
+  read   12000000 rows
+  read   13000000 rows
+  read   14000000 rows
+  read   15000000 rows
+  read   16000000 rows
+  read   17000000 rows
+  read   18000000 rows
+  read   19000000 rows
+  read   20000000 rows
+  read   21000000 rows
+  read   22000000 rows
+  read   23000000 rows
+  read   24000000 rows
+  read   25000000 rows
+  read   26000000 rows
+  read   27000000 rows
+  read   27303999 rows
+Done: 27303999 rows, 0 dropped as invalid
+Code trace
+  read    1000000 rows
+  read    2000000 rows
+  read    3000000 rows
+  read    4000000 rows
+  read    5000000 rows
+  read    6000000 rows
+  read    7000000 rows
+  read    8000000 rows
+  read    9000000 rows
+  read   10000000 rows
+  read   11000000 rows
+  read   12000000 rows
+  read   13000000 rows
+  read   14000000 rows
+  read   15000000 rows
+  read   16000000 rows
+  read   16803695 rows
+Done: 16803695 rows, 0 dropped as invalid
+
+Conversation trace: hours per day
+
+2024-05-12 2024-05-13 2024-05-14 2024-05-15 2024-05-16 2024-05-17 2024-05-18 
+        24         24         24         24         24         24         24 
+Code trace: hours per day
+
+2024-05-10 2024-05-11 2024-05-12 2024-05-13 2024-05-14 2024-05-15 2024-05-16 
+        24         24         24         24         24         24         24 
