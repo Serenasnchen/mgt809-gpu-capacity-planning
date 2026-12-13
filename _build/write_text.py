@@ -11,7 +11,8 @@ sw_plan = rcsv("output/excel_sweeps_plan.csv")
 sw_src = rcsv("output/excel_sweeps_sourcing.csv")
 fast = {r["policy"]: r for r in rcsv("output/value_of_fast_start.csv")}
 f = lambda x: float(x)
-usd = lambda x: f"${f(x):,.0f}"
+from decimal import Decimal, ROUND_HALF_UP
+usd = lambda x: f"${int(Decimal(str(f(x))).quantize(Decimal(1), rounding=ROUND_HALF_UP)):,}"   # round half up, as Excel does
 pct = lambda x, d=1: f"{100*f(x):.{d}f}%"
 
 fx, re_, st, ad = summ["Fixed fleet"], summ["Reactive"], summ["Static plan"], summ["Adaptive plan"]
@@ -27,15 +28,30 @@ z1 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 1.00"))
 z2 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 2.00")), None)
 
 re_eq = next((r for r in front if r["group"] == "Reactive" and f(r["coverage_mean"]) >= f(ad["coverage_mean"])), None)
+prom = rcsv("output/sim_promises.csv"); stress = rcsv("output/sim_promise_stress.csv")
+P_NAMES = list(dict.fromkeys(r["promise"] for r in prom))
+pg = lambda pr, g: next(r for r in prom if r["promise"] == pr and r["group"] == g)
+sg = lambda pr, g, sh: next(r for r in stress if r["promise"] == pr and r["policy"] == g and abs(f(r["shift"]) - sh) < 1e-9)
+best = {pr: min((r for r in prom if r["promise"] == pr and r["gpu_cost_mean"] not in ("", "NA")), key=lambda r: f(r["gpu_cost_mean"])) for pr in P_NAMES}
+sav = [f(best[pr]["saving_vs_matched_fixed"]) for pr in P_NAMES]
+rsv = [f(pg(pr, "Reactive")["saving_vs_matched_fixed"]) for pr in P_NAMES if pg(pr, "Reactive")["gpu_cost_mean"] not in ("", "NA")]
+P2, P3 = P_NAMES[1], P_NAMES[2]
+a2, s2, a3, s3 = pg(P2, "Adaptive plan"), pg(P2, "Static plan"), pg(P3, "Adaptive plan"), pg(P3, "Static plan")
+zf = lambda r: f"{f(r['knob']):g}"
+promise_text = (
+    f"Pick the safety buffer by the service promise (1,000 simulated days, every policy at its cheapest setting that keeps the promise). "
+    f"'99% on at least 9 days in 10': adaptive plan with z = {zf(a2)}, {usd(a2['gpu_cost_mean'])}/day, the cheapest of the four policies (static needs z = {zf(s2)}, {usd(s2['gpu_cost_mean'])}). "
+    f"Strictest promise, '99% AND no hour more than 5% short, on the same day, 9 days in 10': adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) cost about the same, so adapting is not always better. "
+    f"It pays off when the whole day shifts: on a day 11% below forecast the adaptive plan spends {usd(f(sg(P3, 'Static plan', -0.11)['gpu_cost_mean']) - f(sg(P3, 'Adaptive plan', -0.11)['gpu_cost_mean']))} less; "
+    f"on a day 10% above it still serves {pct(sg(P3, 'Adaptive plan', 0.10)['coverage_mean'])} (static {pct(sg(P3, 'Static plan', 0.10)['coverage_mean'])}). "
+    f"Default: adaptive with z = {zf(a2)}; a large static buffer is a fair, simpler choice only if the demand level is known to be stable.")
 rec = [
     f"Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~{pct(json.load(open(os.path.join(B,'excel_extra.json')))['grg_starts'][-1]['avg_buffer'])} on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
-    f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving {pct(ad['coverage_mean'])} of the workload on average.",
-    f"Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): {usd(save_re)} less per day AND better service - coverage {pct(ad['coverage_mean'])} vs {pct(re_['coverage_mean'])}, worst-hour shortfall {pct(ad['worst_p90'],0)} vs {pct(re_['worst_p90'],0)} on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp."
+    f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving {pct(ad['coverage_mean'])} of the workload on average. "
+    f"A fairer test holds the service promise fixed: the best planned policy is still {pct(min(sav),0)}-{pct(max(sav),0)} cheaper than the cheapest fixed fleet that keeps the same promise.",
+    f"Versus the best reactive autoscaler we could tune (current practice B, Evolutionary solver): {usd(save_re)} less per day AND better service - coverage {pct(ad['coverage_mean'])} vs {pct(re_['coverage_mean'])}, worst-hour shortfall {pct(ad['worst_p90'],0)} vs {pct(re_['worst_p90'],0)} on a bad day (90th pct), because the plan starts GPUs BEFORE the 00:00 UTC jump and the morning ramp. At the same promise the tuned reactive rule even costs {pct(-max(rsv),0)}-{pct(-min(rsv),0)} more than a right-sized fixed fleet: reacting an hour late forces it to carry large headroom."
     + (f" To reach the same coverage, the reactive rule needs {pct(f(re_eq['buffer_pct']),0)} headroom and {usd(re_eq['gpu_cost_mean'])}/day ({usd(f(re_eq['gpu_cost_mean']) - f(ad['gpu_cost_mean']))} more)." if re_eq else ""),
-    (f"Pick the safety buffer by how strict the service promise is (1,000 simulated days). '99% on average': the base plan above, {usd(ad['gpu_cost_mean'])}/day, but only {pct(ad['p_meet_99'],0)} of days reach 99% and the worst hour is {pct(ad['worst_p90'],0)} short on a bad day. "
-     f"'99% on at least 9 days in 10': buffer z = 1.0 (~{pct(f(z1['buffer_pct']),0)}), {usd(z1['gpu_cost_mean'])}/day, {pct(f(z1['p_meet_99']),0)} of days. "
-     f"'...and no hour more than 5% short on 9 days in 10': z = 2.0 (~{pct(f(z2['buffer_pct']),0)}), {usd(z2['gpu_cost_mean'])}/day, worst hour {pct(f(z2['worst_p90']),1)}, still {pct(1 - f(z2['gpu_cost_mean'])/f(fx['gpu_cost_mean']),0)} below the fixed fleet. "
-     f"Our default for a customer-facing service is z = 1.0: {usd(f(z1['gpu_cost_mean']) - f(ad['gpu_cost_mean']))} more per day buys far more reliable days.") if (z1 and z2) else "",
+    promise_text,
 ]
 inp = {r["name"]: r["value"] for r in rcsv("data/model_inputs.csv")}
 rp2 = next((r for r in sw_src if r["sweep"] == "Reserved price ($/GPU-h)" and abs(f(r["setting"]) - f(inp["PriceRes"])) < 1e-9), None)
@@ -58,6 +74,10 @@ e2a = s_get("Forecast error (x baseline s.d.)", "x2", "Adaptive plan", "coverage
 rules.append(("Forecast errors double (new product launch, holiday)",
               f"Adaptive plan coverage drops to {pct(e2a)}: raise the buffer z (frontier) or keep a larger floor; the fixed fleet ({pct(e2f)}) only makes sense if this persists and money is no object.",
               "Sim, forecast-error sweep"))
+rules.append(("Management promises both rules on the same day (99% AND no hour > 5% short) on 9 days in 10",
+              f"Adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) tie on cost when the demand level is stable. If whole days can run 10% above forecast, choose adaptive: "
+              f"it meets both rules on {pct(sg(P3, 'Adaptive plan', 0.10)['p_meet_both'],0)} of such days vs {pct(sg(P3, 'Static plan', 0.10)['p_meet_both'],0)} for static.",
+              "Sim, same-promise comparison + whole-day shift"))
 def sweep_rows(name, data): return [r for r in data if r["sweep"] == name]
 ms = sweep_rows("Max GPU starts per hour", sw_plan)
 if ms:

@@ -1,0 +1,9 @@
+name,value
+PriceGPU,3.0
+WarmUp,0.5
+MaxStarts,6.0
+ClusterCap,72.0
+CovTarget,0.99
+HourCap,0.05
+forecast_sum,1146.16879437004
+sd_sum,1.5012953651111132

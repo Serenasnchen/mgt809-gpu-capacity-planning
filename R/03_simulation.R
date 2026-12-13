@@ -11,8 +11,9 @@
 #
 # Inputs : data/model_inputs.csv, data/plan_from_excel.csv (exported from the Excel
 #          workbook; refresh them with R/00_export_from_excel.R after changing Inputs),
-#          data/plans_by_buffer.csv (frontier plans, _build/plans_by_buffer_highs.py),
-#          data/hourly_conv.csv
+#          data/plans_by_buffer.csv (frontier plans by buffer level z; re-create them with
+#          _build/plans_by_buffer_highs.py after changing capacity inputs - a warning is
+#          printed if they were built with different inputs), data/hourly_conv.csv
 #
 # How shortfall is counted (two separate measures, no double counting):
 #   * Penalized cost = GPU cost + PenaltyShort x (work not served within its hour).
@@ -21,8 +22,13 @@
 #   * Backlog: the same unserved work waits for the next hour with spare GPUs
 #     (MoWay recursion). "delay" = backlog / active GPUs x 60, i.e. minutes needed to
 #     clear the queue at full speed - a proxy, not a measured user response time.
+#     (Backlog with 0 GPUs running = cannot be cleared = Inf; never happens here.)
+# Service promises: "both rules" = the day serves >= 99% AND no hour is > 5% short,
+#   counted on the SAME day (joint rate, not two separate percentages).
 # Outputs: output/sim_summary.csv, output/sim_frontier.csv, output/sim_sensitivity.csv,
-#          output/sim_cost_hist.csv, output/backtest_check.csv, output/value_of_fast_start.csv
+#          output/sim_cost_hist.csv, output/backtest_check.csv, output/value_of_fast_start.csv,
+#          output/sim_promises.csv (cheapest setting of each policy for each promise),
+#          output/sim_promise_stress.csv (those settings when the whole day shifts)
 #
 # Base R only. Run from the project folder. Runtime < 1 minute.
 # =============================================================================
@@ -35,6 +41,15 @@ p <- as.list(setNames(as.numeric(inp$value), inp$name))
 pen <- if (!is.null(p$PenaltyShort) && !is.na(p$PenaltyShort)) p$PenaltyShort else p$PriceAPI  # shortfall penalty
 plan <- read.csv("data/plan_from_excel.csv")
 pbb  <- read.csv("data/plans_by_buffer.csv")
+if (file.exists("data/plans_by_buffer_meta.csv")) {   # were the frontier plans built with today's inputs?
+  meta <- read.csv("data/plans_by_buffer_meta.csv", stringsAsFactors = FALSE)
+  now <- c(unlist(p[intersect(meta$name, names(p))]), forecast_sum = sum(plan$forecast), sd_sum = sum(plan$sd_total))
+  old <- setNames(meta$value, meta$name)[names(now)]
+  if (any(abs(now - old) > 1e-6 * pmax(1, abs(old))))
+    warning("data/plans_by_buffer.csv was built with different inputs: run _build/plans_by_buffer_highs.py first.", immediate. = TRUE)
+}
+if (!is.null(p$LeadTime) && p$LeadTime != 1)
+  warning("LeadTime is a fixed model setting (1 hour) in the Excel models; vary it only through the lead-time sweep below.", immediate. = TRUE)
 F24  <- plan$forecast                       # weekday forecast (GPUs) by hour 0-23
 sdh  <- plan$sd_hour                        # hour-level error s.d. (share of forecast)
 sdd  <- p$SdDay                             # day-level error s.d.
@@ -43,7 +58,7 @@ sdd  <- p$SdDay                             # day-level error s.d.
 # One policy on a matrix of demand paths (rows = scenarios, columns = hours).
 # Column `init` is the last hour before the policy takes over (its state is set
 # there, as in row 25 of Backtest_Fri). Lead time = hours between starting a GPU
-# and the GPU serving (1 in the Excel models).
+# and the GPU serving (fixed at 1 in the Excel models; the sweep below tries 0-2).
 # ---------------------------------------------------------------------------
 run_policy <- function(Dm, Fv, hr, pol, planX = plan$x, planY = plan$y, lead = 1,
                        h = p$ReactH, g = p$ReactG, d = p$ReactD, N = p$FixedN, init = 6) {
@@ -99,7 +114,7 @@ metrics <- function(Dm, r, cols, init = 6) {
   b <- rep(0, nrow(Dm)); delay <- rep(0, nrow(Dm))
   for (j in (init + 1):ncol(Dm)) {
     b <- pmax(0, b + Dm[, j] - r$x[, j])
-    if (j %in% cols) delay <- pmax(delay, ifelse(r$x[, j] > 0, b / r$x[, j] * 60, 0))
+    if (j %in% cols) delay <- pmax(delay, ifelse(r$x[, j] > 0, b / r$x[, j] * 60, ifelse(b > 1e-9, Inf, 0)))
   }
   data.frame(gpu_cost, penalized = gpu_cost + pen * unserved, cov, worst, h5, delay)
 }
@@ -108,7 +123,8 @@ summ <- function(m) c(gpu_cost_mean = mean(m$gpu_cost), gpu_cost_p90 = unname(qu
                       penalized_cost_mean = mean(m$penalized), coverage_mean = mean(m$cov),
                       p_meet_99 = mean(m$cov >= p$CovTarget - 1e-12), worst_mean = mean(m$worst),
                       worst_p90 = unname(quantile(m$worst, 0.9)), hours_over5_mean = mean(m$h5),
-                      delay_p90 = unname(quantile(m$delay, 0.9)))
+                      delay_p90 = unname(quantile(m$delay, 0.9)),
+                      p_meet_both = mean(m$cov >= p$CovTarget - 1e-12 & m$worst <= p$HourCap + 1e-12))
 
 # ---------------------------------------------------------------------------
 # Demand scenarios: 6 hours of the previous evening + warm-up day + measured day
@@ -163,7 +179,7 @@ add_fr <- function(group, label, val, m) {
   s <- summ(m)
   fr <<- rbind(fr, data.frame(group = group, label = label, buffer_pct = val, gpu_cost_mean = s["gpu_cost_mean"],
                               coverage_mean = s["coverage_mean"], worst_p90 = s["worst_p90"], p_meet_99 = s["p_meet_99"],
-                              row.names = NULL))
+                              p_meet_both = s["p_meet_both"], row.names = NULL))
 }
 for (N in c(56, 60, 63, 66, 70)) {
   add_fr("Fixed fleet", paste0("Fixed fleet, N = ", N), N / p$FixedN - 1, metrics(Dm, run_policy(Dm, Fv, hr, "Fixed fleet", N = N), cols))
@@ -171,13 +187,70 @@ for (N in c(56, 60, 63, 66, 70)) {
 for (hh in c(0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40)) {
   add_fr("Reactive", sprintf("Reactive, headroom %d%%", round(100 * hh)), hh, metrics(Dm, run_policy(Dm, Fv, hr, "Reactive", h = hh), cols))
 }
+zs_show <- c(0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2)   # z values shown in the workbook
 for (z in sort(unique(pbb$z))) {
+  if (!any(abs(z - zs_show) < 1e-9)) next
   pz <- pbb[pbb$z == z, ]; pz <- pz[order(pz$hour), ]
   bpct <- sum(pz$demand_plan) / sum(F24) - 1
   add_fr("Static plan", sprintf("Static plan, z = %.2f", z), bpct, metrics(Dm, run_policy(Dm, Fv, hr, "Static plan", planX = pz$x, planY = pz$y), cols))
   add_fr("Adaptive plan", sprintf("Adaptive plan, z = %.2f", z), bpct, metrics(Dm, run_policy(Dm, Fv, hr, "Adaptive plan", planX = pz$x, planY = pz$y), cols))
 }
 write.csv(fr, "output/sim_frontier.csv", row.names = FALSE)
+
+# ---------------------------------------------------------------------------
+# Compare policies at the SAME service promise: for each promise, the cheapest
+# setting of each policy (fine grids: fleet size N, headroom, buffer z) that keeps it.
+# ---------------------------------------------------------------------------
+run_z <- function(D, pl, z) {
+  pz <- pbb[abs(pbb$z - z) < 1e-9, ]; pz <- pz[order(pz$hour), ]
+  run_policy(D, Fv, hr, pl, planX = pz$x, planY = pz$y)
+}
+cand <- NULL
+add_c <- function(group, label, knob, m) {
+  s <- summ(m)
+  cand <<- rbind(cand, data.frame(group = group, label = label, knob = knob, gpu_cost_mean = s["gpu_cost_mean"],
+                                  coverage_mean = s["coverage_mean"], p_meet_99 = s["p_meet_99"], worst_p90 = s["worst_p90"],
+                                  p_meet_both = s["p_meet_both"], row.names = NULL))
+}
+for (N in 40:p$ClusterCap) add_c("Fixed fleet", paste0("N = ", N), N, metrics(Dm, run_policy(Dm, Fv, hr, "Fixed fleet", N = N), cols))
+for (hh in seq(0, 0.6, by = 0.01)) add_c("Reactive", sprintf("headroom %d%%", round(100 * hh)), hh,
+                                         metrics(Dm, run_policy(Dm, Fv, hr, "Reactive", h = hh), cols))
+for (z in sort(unique(pbb$z))) for (pl in c("Static plan", "Adaptive plan"))
+  add_c(pl, paste0("z = ", format(z)), z, metrics(Dm, run_z(Dm, pl, z), cols))
+promises <- list("99% of the work on average"            = function(d) d$coverage_mean >= p$CovTarget - 1e-12,
+                 "99% on at least 9 days in 10"          = function(d) d$p_meet_99 >= 0.9,
+                 "99% AND no hour >5% short, 9 days in 10" = function(d) d$p_meet_both >= 0.9)
+prom <- NULL
+for (pr in names(promises)) for (g in c("Adaptive plan", "Static plan", "Fixed fleet", "Reactive")) {
+  d <- cand[cand$group == g, ]; ok <- d[promises[[pr]](d), ]
+  b <- if (nrow(ok)) ok[which.min(ok$gpu_cost_mean), ] else
+    data.frame(group = g, label = "not reached in the tested range", knob = NA, gpu_cost_mean = NA, coverage_mean = NA,
+               p_meet_99 = NA, worst_p90 = NA, p_meet_both = NA)
+  prom <- rbind(prom, data.frame(promise = pr, b, row.names = NULL))
+}
+prom$saving_vs_matched_fixed <- NA
+for (pr in names(promises)) {
+  i <- prom$promise == pr; fx <- prom$gpu_cost_mean[i & prom$group == "Fixed fleet"]
+  prom$saving_vs_matched_fixed[i] <- 1 - prom$gpu_cost_mean[i] / fx
+}
+write.csv(prom, "output/sim_promises.csv", row.names = FALSE)
+cat("\n=== Cheapest setting of each policy for each service promise ===\n"); print(prom, digits = 4)
+
+# The planned policies chosen above, when the whole day runs above/below the forecast
+stress <- NULL
+for (pr in names(promises)[2:3]) for (g in c("Adaptive plan", "Static plan")) {
+  z <- prom$knob[prom$promise == pr & prom$group == g]
+  if (is.na(z)) next
+  for (sh in c(0, -0.11, 0.05, 0.10)) {
+    D2 <- if (sh == 0) Dm else make_paths(shift = sh)
+    s <- summ(metrics(D2, run_z(D2, g, z), cols))
+    stress <- rbind(stress, data.frame(promise = pr, policy = g, z = z, shift = sh, gpu_cost_mean = s["gpu_cost_mean"],
+                                       coverage_mean = s["coverage_mean"], p_meet_99 = s["p_meet_99"],
+                                       p_meet_both = s["p_meet_both"], worst_p90 = s["worst_p90"], row.names = NULL))
+  }
+}
+write.csv(stress, "output/sim_promise_stress.csv", row.names = FALSE)
+cat("\n=== Those plans when the whole day shifts ===\n"); print(stress, digits = 4)
 
 # ---------------------------------------------------------------------------
 # Sensitivity: lead time, forecast error, surges, level shift (e.g. Friday)

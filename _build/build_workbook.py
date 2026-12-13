@@ -30,6 +30,9 @@ sim_frontier = sorted(sim_frontier, key=lambda r_: _gord.get(r_["group"], 9))  #
 sim_sens = rcsv("output/sim_sensitivity.csv")
 sim_hist = rcsv("output/sim_cost_hist.csv")
 sim_check = rcsv("output/backtest_check.csv")
+sim_prom = rcsv("output/sim_promises.csv")
+sim_stress = rcsv("output/sim_promise_stress.csv")
+PROM_ROW, STRESS_ROW = {}, {}
 xl_sweeps = rcsv("output/excel_sweeps.csv")
 xl_extra = json.load(open(os.path.join(ROOT, "_build", "excel_extra.json"))) if os.path.exists(os.path.join(ROOT, "_build", "excel_extra.json")) else {}
 
@@ -134,7 +137,7 @@ steps = [
     ("3. Order", "Forecast -> Buffer_GRG (solve) -> Plan_MILP (solve) -> LP_Shadow / MaxMin / Sourcing (solve) -> Backtest_Fri updates automatically."),
     ("4. Simulation", "R/03_simulation.R reads data/plan_from_excel.csv and runs 1,000 demand scenarios. Results are pasted in Sim_Results and Sensitivity (Part B)."),
     ("5. Live vs pasted", "LIVE formulas (update when you change Inputs and re-solve): Forecast, Buffer_GRG, Plan_MILP, LP_Shadow, MaxMin, Sourcing, Reactive_Evo, Backtest_Fri, Startup_CPM and the 'Real Friday' table on Dashboard. PASTED snapshot from R: Sim_Results, Sensitivity Parts A-B, and the simulation tables on Dashboard."),
-    ("6. Refresh the simulation", "After changing Inputs: re-solve Buffer_GRG and Plan_MILP, save, then in R run R/00_export_from_excel.R (reads sheet Export_for_R), R/02_forecast.R and R/03_simulation.R. New results appear in output/*.csv."),
+    ("6. Refresh the simulation", "After changing Inputs: re-solve Buffer_GRG and Plan_MILP, save, then in R run R/00_export_from_excel.R (reads sheet Export_for_R), R/02_forecast.R and R/03_simulation.R. If you changed capacity inputs (throughput, prices, warm-up, start limit, quota, targets), run python _build/plans_by_buffer_highs.py before R/03 so the frontier plans match (R/03 warns otherwise). New results appear in output/*.csv."),
     ("7. Solver add-in", "File > Options > Add-ins > Manage Excel Add-ins > Go > tick Solver Add-in. Integer models are saved with Integer Optimality = 0.1% (about 20 seconds each)."),
 ]
 for a, b in steps:
@@ -209,8 +212,8 @@ params = [
     ("Operations", "MaxStarts", "Max GPUs that can be started in one hour", 6, "GPUs/hour", "int",
      "Provisioning quota and model-loading bandwidth. This is what makes ramps hard. Varied in Sensitivity."),
     ("Operations", "ClusterCap", "Cluster quota (active + starting GPUs)", 72, "GPUs", "int", "Historical peak need is 66 GPUs."),
-    ("Operations", "LeadTime", "Start-up lead time", 1, "hours", "int",
-     "A GPU started during hour t can serve from hour t+1. Built into the Solver models; varied in the R simulation (0, 1, 2)."),
+    ("Operations", "LeadTime", "Start-up lead time (FIXED model setting - not an input)", 1, "hours", "int",
+     "Fixed by the model structure: in every Excel model a GPU started during hour t serves from hour t+1, so typing another value here changes nothing. The R simulation tests 0, 1 and 2 hours separately (Sensitivity, Part B)."),
     ("Service", "CovTarget", "Daily coverage target", 0.99, "share of workload", "pct", "From our proposal: serve at least 99% of the day's workload."),
     ("Service", "HourCap", "Max shortfall in any single hour", 0.05, "share of that hour", "pct",
      "Professor's feedback: keep an hourly measure so the missing 1% cannot pile up in one busy hour."),
@@ -223,7 +226,7 @@ r = 5
 PROW = {}
 for sec, nm, lab, val, unit, fmt, src in params:
     put(ws, f"B{r}", sec, "box"); put(ws, f"C{r}", lab, "box")
-    put(ws, f"D{r}", val, "in", fmt); put(ws, f"E{r}", unit, "box")
+    put(ws, f"D{r}", val, "box" if nm == "LeadTime" else "in", fmt); put(ws, f"E{r}", unit, "box")
     c = put(ws, f"F{r}", src, "box"); c.alignment = WRAP
     name(nm, f"Inputs!$D${r}"); PROW[nm] = r
     r += 1
@@ -532,13 +535,17 @@ if not sp:
 # ======================================================================== MAXMIN
 ws = sheet("MaxMin", "MaxMin - with a fixed budget, protect the worst hour (max-min integer program)",
            "Professor's point: serving 99% of the day is not enough if the missing 1% sits in one busy hour. Here finance cuts the budget; we maximize the coverage of the WORST hour.",
-           {"A": 7, "B": 11, "C": 9, "D": 9, "E": 11, "F": 11, "G": 11, "H": 10, "I": 9, "J": 9, "K": 10, "L": 10, "M": 13, "N": 10, "O": 10, "P": 10, "Q": 3, "R": 38, "S": 13, "T": 13}, tab="C00000")
+           {"A": 7, "B": 11, "C": 12, "D": 9, "E": 11, "F": 11, "G": 11, "H": 10, "I": 9, "J": 9, "K": 10, "L": 10, "M": 13, "N": 10, "O": 10, "P": 10, "Q": 3, "R": 38, "S": 13, "T": 13}, tab="C00000")
 for rr, lab, f, fmt, st in [(4, "GPU price $/GPU-h", "=PriceGPU", "usd2", "box"), (5, "Warm-up GPU-h per start", "=WarmUp", "2", "box"),
                             (6, "Max starts per hour", "=MaxStarts", "int", "box"), (7, "Cluster quota", "=ClusterCap", "int", "box"),
                             (8, "Budget cut vs optimal plan", 0.03, "pct", "in"), (9, "Budget ($/day)", "=Plan_MILP!M36*(1-C8)", "usd2", "con")]:
     put(ws, f"A{rr}", lab, bold=True); put(ws, f"C{rr}", f, st, fmt)
 put(ws, "A10", "Worst-hour coverage m", bold=True); put(ws, "C10", sol("MaxMin", "C10", 0), "dec", "pct2")
-put(ws, "D10", "<- objective: maximize", note=True)
+put(ws, "D10", "<- main goal", note=True)
+put(ws, "A11", "Objective (with tie-break)", bold=True); put(ws, "C11", "=C10-0.0001*C38", "obj", "0.000000")
+put(ws, "D11", "<- Solver maximizes this: the worst hour m, and among plans with the same m the one with the fewest GPU starts (weight 0.0001: checked with HiGHS, it never trades away any m).", note=True)
+put(ws, "A12", "All starts whole numbers?", bold=True); put(ws, "C12", "=SUMPRODUCT(ABS(C14:C37-ROUND(C14:C37,0)))<0.001", "key")
+put(ws, "D12", "<- must be TRUE. Fewest starts means y = max(0, next hour's x - x), a whole number because x is integer.", note=True)
 header(ws, 13, 1, ["Hour", "Planning demand D", "Starts y", "Active x", "Available", "x - m*D (>=0)", "Coverage in hour", "Active + starting",
                    "Max starts", "Quota", "GPU-hours", "Cost $", "Coverage if we min. TOTAL shortfall", "Shortfall u (alt.)", "D - x", "Served"], height=55)
 alt_cov = xl_extra.get("maxmin_alt_cov", [None] * 24)
@@ -563,10 +570,12 @@ header(ws, 5, 18, ["", "Max-min (this sheet)", "Min total shortfall"], height=30
 mm = xl_extra.get("maxmin_alt", {})
 rows_mm = [("Daily cost", "=L38", mm.get("cost"), "usd"), ("Daily coverage", "=P38/B38", mm.get("cov"), "pct2"),
            ("Worst-hour coverage", "=MIN(G14:G37)", mm.get("worst"), "pct2"), ("Hours below 93% coverage", '=COUNTIF(G14:G37,"<0.93")', mm.get("h93"), "int")]
+_mn = xl_extra.get("maxmin_alt_note", {})
 for i, (lab, f1, v2, fmt) in enumerate(rows_mm):
     put(ws, f"R{6+i}", lab, "box"); put(ws, f"S{6+i}", f1, "key", fmt); put(ws, f"T{6+i}", v2, "key", fmt)
-note(ws, "R11", "Max-min: maximize C10 by changing C10, C14:D37; F14:F37 >= 0, D <= E, C <= I, H <= J, L38 <= C9, C10 <= 1, D14:D37 integer.")
-note(ws, "R12", "Alternative (column M, values pasted): minimize N38 by changing C14:D37, N14:N37; N >= O instead of F >= 0. Solved exactly with HiGHS (_build/maxmin_highs.py): with this objective many hours are interchangeable, so Excel's branch-and-bound runs for a long time.")
+note(ws, "R11", "Max-min: maximize C11 (= m - 0.0001 x total starts) by changing C10, C14:D37; F14:F37 >= 0, D <= E, C <= I, H <= J, L38 <= C9, C10 <= 1, D14:D37 integer. Starts come out whole through the tie-break (C12 checks it); declaring them integer too gives the same answer but makes Excel's branch-and-bound run 3+ minutes. HiGHS with both declared integer finds the same worst hour.")
+note(ws, "R12", "Alternative (column M, values pasted): minimize total shortfall N38 with the same budget, solved exactly with HiGHS (_build/maxmin_highs.py) because many plans tie and Excel's branch-and-bound stalls. "
+         + (f"Of all plans with this minimum total shortfall we show the one with the best worst hour. Every such plan has a worst hour of at most {_mn['best_worst_among_optima']:.1%} and at least {_mn['fewest_h93_among_optima']} hours below 93%." if _mn else ""))
 note(ws, "R13", "Both spend the same money. Minimizing total shortfall dumps it in a few ramp hours; max-min spreads it evenly.")
 ch = LineChart(); ch.title = "Coverage by hour: max-min vs min-total-shortfall (same budget)"; ch.height = 8; ch.width = 18
 ch.add_data(Reference(ws, min_col=7, min_row=13, max_row=37), titles_from_data=True)
@@ -783,14 +792,15 @@ ws.add_chart(ch, "L3")
 # ======================================================================== SIM_RESULTS
 ws = sheet("Sim_Results", "Sim_Results - Monte Carlo: 1,000 uncertain days (R/03_simulation.R, set.seed(809))",
            "VALUES PASTED FROM R (snapshot of the delivered run, not live formulas). Demand = forecast x (1 + day shock + hour noise), errors estimated from only 4 weekdays: a scenario analysis of short-term variability, not a measured long-run SLA.",
-           {"A": 3, "B": 40, "C": 14, "D": 14, "E": 14, "F": 14, "G": 14, "H": 3, "I": 14, "J": 14, "K": 14, "L": 14, "M": 14}, tab="00B050")
+           {"A": 3, "B": 40, "C": 14, "D": 14, "E": 14, "F": 14, "G": 14, "H": 14, "I": 14, "J": 14, "K": 14, "L": 14, "M": 14}, tab="00B050")
 put(ws, "B4", "Policy comparison (averages over 1,000 days unless noted)", "sec")
 if sim_summary:
     pols = [r_["policy"] for r_ in sim_summary]
     header(ws, 5, 2, ["Metric"] + pols, height=30)
     metrics = [("gpu_cost_mean", "GPU cost per day (mean)", "usd"), ("gpu_cost_p90", "GPU cost per day (90th pct)", "usd"),
                ("penalized_cost_mean", "GPU cost + shortfall penalty (mean)", "usd"), ("coverage_mean", "Daily coverage (mean)", "pct2"),
-               ("p_meet_99", "Share of days meeting 99%", "pct"), ("worst_mean", "Worst-hour shortfall (mean)", "pct"),
+               ("p_meet_99", "Share of days meeting 99%", "pct"),
+               ("p_meet_both", "Days meeting BOTH rules (99% and no hour > 5% short)", "pct"), ("worst_mean", "Worst-hour shortfall (mean)", "pct"),
                ("worst_p90", "Worst-hour shortfall (90th pct)", "pct"), ("hours_over5_mean", "Hours with shortfall > 5% (mean)", "2"),
                ("delay_p90", "Backlog clearing time, max (min, 90th pct; proxy)", "1"), ("saving_vs_fixed", "GPU cost saving vs fixed fleet", "pct")]
     for i, (key, lab, fmt) in enumerate(metrics):
@@ -800,12 +810,13 @@ if sim_summary:
             put(ws, f"{CL(3+j)}{rr}", float(r_[key]), "key", fmt)
 put(ws, "B18", "Efficient frontier: buffer level vs cost and worst-hour risk", "sec")
 if sim_frontier:
-    header(ws, 19, 2, ["Policy / buffer z", "Avg buffer %", "GPU cost (mean)", "Daily coverage (mean)", "Worst hour (90th pct)", "Days meeting 99%"], height=30)
+    header(ws, 19, 2, ["Policy / buffer z", "Avg buffer %", "GPU cost (mean)", "Daily coverage (mean)", "Worst hour (90th pct)", "Days meeting 99%", "Days meeting both rules"], height=30)
     for i, r_ in enumerate(sim_frontier):
         rr = 20 + i
         put(ws, f"B{rr}", r_["label"], "box"); put(ws, f"C{rr}", float(r_["buffer_pct"]), "box", "pct")
         put(ws, f"D{rr}", float(r_["gpu_cost_mean"]), "box", "usd"); put(ws, f"E{rr}", float(r_["coverage_mean"]), "box", "pct2")
         put(ws, f"F{rr}", float(r_["worst_p90"]), "box", "pct"); put(ws, f"G{rr}", float(r_["p_meet_99"]), "box", "pct")
+        put(ws, f"H{rr}", float(r_["p_meet_both"]), "box", "pct")
     nF = len(sim_frontier)
     sc = ScatterChart(); sc.title = "Cost vs worst-hour risk (each point = one policy setting)"; sc.style = 13; sc.height = 10; sc.width = 20
     sc.x_axis.title = "GPU cost per day ($)"; sc.y_axis.title = "Worst-hour shortfall, 90th pct"; sc.y_axis.numFmt = "0%"
@@ -847,6 +858,30 @@ if sim_check:
         rr = C0 + 2 + i
         put(ws, f"B{rr}", r_["policy"], "box"); put(ws, f"C{rr}", float(r_["gpu_cost"]), "box", "usd")
         put(ws, f"D{rr}", float(r_["coverage"]), "box", "pct2"); put(ws, f"E{rr}", float(r_["worst"]), "box", "pct")
+P0 = C0 + 2 + len(sim_check) + 2 if sim_check else C0
+_nv = lambda v, fm: ("n/a", None) if v in ("", "NA") else (float(v), fm)
+if sim_prom:
+    put(ws, f"B{P0}", "Same service promise: cheapest setting of each policy (fine grids: fleet size N 40-72, headroom 0-60%, buffer z 0-2.5)", "sec")
+    header(ws, P0 + 1, 2, ["Service promise", "Policy", "Cheapest setting", "GPU cost (mean)", "Daily coverage", "Days meeting 99%",
+                           "Days meeting both rules", "Worst hour (90th pct)", "Saving vs fixed fleet, same promise"], height=42)
+    for i, r_ in enumerate(sim_prom):
+        rr = P0 + 2 + i; PROM_ROW[(r_["promise"], r_["group"])] = rr
+        put(ws, f"B{rr}", r_["promise"], "box"); put(ws, f"C{rr}", r_["group"], "box"); put(ws, f"D{rr}", r_["label"], "box")
+        for j, (k, fm) in enumerate([("gpu_cost_mean", "usd"), ("coverage_mean", "pct2"), ("p_meet_99", "pct"), ("p_meet_both", "pct"),
+                                     ("worst_p90", "pct"), ("saving_vs_matched_fixed", "pct")]):
+            v_, f_ = _nv(r_[k], fm); put(ws, f"{CL(5+j)}{rr}", v_, "box", f_)
+    note(ws, f"B{P0 + 2 + len(sim_prom)}", "Pasted from R (output/sim_promises.csv). 'Both rules' = 99% of the day served AND no hour more than 5% short, on the same day.")
+S0 = P0 + 4 + (len(sim_prom) if sim_prom else 0)
+if sim_stress:
+    put(ws, f"B{S0}", "The planned policies chosen above when the whole day runs above or below the forecast", "sec")
+    header(ws, S0 + 1, 2, ["Service promise", "Policy", "Buffer z", "Whole-day shift", "GPU cost (mean)", "Daily coverage", "Days meeting 99%",
+                           "Days meeting both rules", "Worst hour (90th pct)"], height=42)
+    for i, r_ in enumerate(sim_stress):
+        rr = S0 + 2 + i; STRESS_ROW[(r_["promise"], r_["policy"], round(float(r_["shift"]), 2))] = rr
+        put(ws, f"B{rr}", r_["promise"], "box"); put(ws, f"C{rr}", r_["policy"], "box"); put(ws, f"D{rr}", float(r_["z"]), "box", "0.000")
+        put(ws, f"E{rr}", float(r_["shift"]), "box", "+0%;-0%;0%")
+        for j, (k, fm) in enumerate([("gpu_cost_mean", "usd"), ("coverage_mean", "pct2"), ("p_meet_99", "pct"), ("p_meet_both", "pct"), ("worst_p90", "pct")]):
+            put(ws, f"{CL(6+j)}{rr}", float(r_[k]), "box", fm)
 
 # ======================================================================== SENSITIVITY
 ws = sheet("Sensitivity", "Sensitivity - when would our advice change?",
@@ -997,40 +1032,62 @@ put(ws, f"B{r1}", "1,000 simulated days (Sim_Results, from R)", "sec")
 if sim_summary:
     header(ws, r1 + 1, 2, ["Metric"] + [r_["policy"] for r_ in sim_summary], height=30)
     for i, (key, lab, fmt) in enumerate([("gpu_cost_mean", "GPU cost per day (mean)", "usd"), ("coverage_mean", "Daily coverage (mean)", "pct2"),
-                                         ("p_meet_99", "Share of days meeting 99%", "pct"), ("worst_mean", "Worst-hour shortfall (mean)", "pct"),
+                                         ("p_meet_99", "Share of days meeting 99%", "pct"), ("p_meet_both", "Days meeting both rules (99% and no hour > 5% short)", "pct"),
+                                         ("worst_mean", "Worst-hour shortfall (mean)", "pct"),
                                          ("worst_p90", "Worst-hour shortfall (90th pct)", "pct"), ("saving_vs_fixed", "GPU cost saving vs fixed fleet", "pct")]):
         rr = r1 + 2 + i
         put(ws, f"B{rr}", lab, "box")
         for j, r_ in enumerate(sim_summary):
             put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!{CL(3+j)}{6 + [m[0] for m in metrics].index(key)}", "key", fmt)
-rk = r1 + 9
-put(ws, f"B{rk}", "Pick the safety buffer by how strict the service promise is (adaptive plan, 1,000 simulated days)", "sec")
-header(ws, rk + 1, 2, ["Service promise -> policy", "GPU cost / day", "Saving vs fixed", "Days meeting 99%", "Worst hour short (90th pct)"], height=30)
+rk = r1 + 10
 _mk = [m[0] for m in metrics] if sim_summary else []
 def _srow(key): return 6 + _mk.index(key)
-def _frow(label):
-    for i_, r_ in enumerate(sim_frontier):
-        if r_["label"] == label: return 20 + i_
-    return None
-risk_rows = [("99% on average -> base plan (GRG buffer, ~3.9%)", f"=Sim_Results!F{_srow('gpu_cost_mean')}", f"=Sim_Results!F{_srow('p_meet_99')}", f"=Sim_Results!F{_srow('worst_p90')}")]
-for lab_, fl_ in [("99% on at least 9 days in 10 -> buffer z = 1.0 (~6%)", "Adaptive plan, z = 1.00"),
-                  ("...and worst hour <= 5% short on 9 days in 10 -> z = 2.0 (~12%)", "Adaptive plan, z = 2.00")]:
-    fr_ = _frow(fl_)
-    if fr_: risk_rows.append((lab_, f"=Sim_Results!D{fr_}", f"=Sim_Results!G{fr_}", f"=Sim_Results!F{fr_}"))
-risk_rows.append(("Current practice A: fixed fleet (66 GPUs)", f"=Sim_Results!C{_srow('gpu_cost_mean')}", f"=Sim_Results!C{_srow('p_meet_99')}", f"=Sim_Results!C{_srow('worst_p90')}"))
-for i_, (lab_, fc_, fp_, fw_) in enumerate(risk_rows):
-    rr = rk + 2 + i_
-    put(ws, f"B{rr}", lab_, "box"); put(ws, f"C{rr}", fc_, "key", "usd")
-    put(ws, f"D{rr}", f"=1-C{rr}/Sim_Results!C{_srow('gpu_cost_mean')}", "key", "pct")
-    put(ws, f"E{rr}", fp_, "key", "pct"); put(ws, f"F{rr}", fw_, "key", "pct")
-note(ws, f"B{rk + 2 + len(risk_rows)}", "Simulation values are pasted from R (scenario analysis from 4 weekdays of forecast errors, not a measured SLA).")
-r2 = rk + 4 + len(risk_rows)
+GR = ["Adaptive plan", "Static plan", "Fixed fleet", "Reactive"]
+P_NAMES = list(dict.fromkeys(r_["promise"] for r_ in sim_prom)) if sim_prom else []
+_num = lambda v: None if v in ("", "NA", None) else float(v)
+put(ws, f"B{rk}", "Same service promise: cheapest setting of each policy (GPU cost per day, 1,000 simulated days)", "sec")
+header(ws, rk + 1, 2, ["Service promise", "Adaptive plan", "Static plan", "Fixed fleet", "Reactive"], height=30)
+rr = rk + 2
+for pr in P_NAMES:
+    recs = {r_["group"]: r_ for r_ in sim_prom if r_["promise"] == pr}
+    costs = {g: _num(recs[g]["gpu_cost_mean"]) for g in GR if _num(recs[g]["gpu_cost_mean"]) is not None}
+    best = min(costs, key=costs.get)
+    put(ws, f"B{rr}", pr, "box", bold=True)
+    for j, g in enumerate(GR):
+        put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!E{PROM_ROW[(pr, g)]}" if g in costs else "not reached", "key" if g == best else "box", "usd")
+    sv = _num(recs[best]["saving_vs_matched_fixed"])
+    put(ws, f"B{rr+1}", f"{best} cheapest: {sv:.0%} below a fixed fleet with this promise", note=True)
+    for j, g in enumerate(GR):
+        c = put(ws, f"{CL(3+j)}{rr+1}", recs[g]["label"] if g in costs else "", note=True); c.alignment = CENTER
+    rr += 2
+put(ws, f"B{rr}", "Current practice A: fixed fleet sized for the peak (66 GPUs)", "box")
+put(ws, f"E{rr}", f"=Sim_Results!C{_srow('gpu_cost_mean')}", "box", "usd")
+rr += 1
+note(ws, f"B{rr}", "Shaded = cheapest for that promise. 'Both rules' = the day serves 99% AND no hour is more than 5% short, on the same day.")
+note(ws, f"B{rr+1}", "Pasted from R (output/sim_promises.csv): scenario analysis with forecast errors from 4 weekdays, not a measured SLA.")
+rr += 3
+if sim_stress and P_NAMES:
+    strict = P_NAMES[-1]
+    put(ws, f"B{rr}", "Strictest promise: what if the whole day runs below or above the forecast?", "sec")
+    header(ws, rr + 1, 2, ["Plan chosen above", "Normal day", "Whole day 11% below", "Whole day 5% above", "Whole day 10% above"], height=30)
+    rr += 2
+    for g in ["Adaptive plan", "Static plan"]:
+        zs_ = [r_["z"] for r_ in sim_stress if r_["promise"] == strict and r_["policy"] == g]
+        if not zs_: continue
+        for lab_, col_, fm_ in [("days meeting both rules", "I", "pct"), ("GPU cost per day", "F", "usd")]:
+            put(ws, f"B{rr}", f"{g} (z = {float(zs_[0]):g}): {lab_}", "box")
+            for j, sh_ in enumerate([0.0, -0.11, 0.05, 0.10]):
+                put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!{col_}{STRESS_ROW[(strict, g, sh_)]}", "key", fm_)
+            rr += 1
+    note(ws, f"B{rr}", "Pasted from R (output/sim_promise_stress.csv). The adaptive plan rescales every hour; the static plan keeps its schedule.")
+    rr += 2
+r2 = rr
 put(ws, f"B{r2}", "Supporting results (each from its own Solver model)", "sec")
 sup = [("Core plan cost (Plan_MILP)", "=Plan_MILP!M36", "usd"), ("Saving vs fixed fleet (plan)", "=Plan_MILP!R13", "pct"),
        ("Optimal safety buffer, avg (Buffer_GRG)", "=Buffer_GRG!O6", "pct"),
        ("Cost of whole GPUs: integrality gap (LP_Shadow)", "=LP_Shadow!R19", "usd2"),
        ("Worst-hour coverage, 3% budget cut (MaxMin)", "=MaxMin!S8", "pct"),
-       ("Worst-hour coverage, same budget, min total shortfall", "=MaxMin!T8", "pct"),
+       ("Worst-hour coverage, same budget, min total shortfall (best tied plan)", "=MaxMin!T8", "pct"),
        ("Best sourcing mix cost (Sourcing)", "=Sourcing!H12", "usd"), ("Saving from reserved + API mix", "=Sourcing!S7", "pct"),
        ("Mix saving vs fixed fleet on the same reserved contract", "=Sourcing!S12", "pct"),
        ("Best reactive rule: headroom h (Reactive_Evo)", "=Reactive_Evo!C11", "pct"),

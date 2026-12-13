@@ -47,8 +47,9 @@ MGT809 final project. Sining Chen, Yale SOM.
 
    The aggregated outputs are already included, so you can skip this step.
 3. *(Only if you changed the workbook)* save it, then run `source("R/00_export_from_excel.R")` (needs `install.packages("readxl")` once). It refreshes `data/model_inputs.csv` and `data/plan_from_excel.csv` from sheet `Export_for_R` and prints the plan cost as a check. With the delivered workbook this reproduces the shipped CSVs exactly.
-4. Run `source("R/02_forecast.R")` for the forecast-model comparison.
-5. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`, under 1 minute). Results go to `output/*.csv`; paste them into `Sim_Results` / `Sensitivity` if you want the workbook to show the new run.
+4. *(Only if you changed capacity-related inputs: throughput, prices, warm-up, start limit, quota, service targets)* also run `python _build/plans_by_buffer_highs.py` (Python 3 with `numpy` and `scipy`). It re-solves the plan for each buffer level z from the refreshed `data/` files. `R/03_simulation.R` prints a warning if `data/plans_by_buffer.csv` was built with different inputs.
+5. Run `source("R/02_forecast.R")` for the forecast-model comparison.
+6. Run `source("R/03_simulation.R")` for the 1,000-day simulation (`set.seed(809)`, under 1 minute). Results go to `output/*.csv`; paste them into `Sim_Results` / `Sensitivity` if you want the workbook to show the new run.
 
 ## Model in one paragraph
 
@@ -92,8 +93,10 @@ All numbers are per day for one cluster with a 72-GPU quota, at an assumed $3 pe
 
   | Same budget | Daily coverage | Worst-hour coverage | Hours below 93% |
   |---|---|---|---|
-  | Max-min | 95.9% | 94.6% | 0 |
-  | Minimize total shortfall | 96.5% | 87.6% | 6 (the 01–02, 07–08 and 13–14 ramp hours) |
+  | Max-min | 96.05% | 94.6% | 0 |
+  | Minimize total shortfall | 96.54% | at most 89.7% | at least 4 (6 in the plan shown: the 01–02, 07–08 and 13–14 ramp hours) |
+
+  Max-min gives up about half a point of daily coverage to lift the worst hour by at least 5 points. "Minimize total shortfall" has many tied optimal plans, so its row gives bounds that hold for every one of them (`_build/maxmin_highs.py`). All GPU counts, including starts, are whole numbers: active GPUs are declared integer, and a tiny tie-break (fewest starts) makes the starts whole too; the sheet checks this in cell C12, and HiGHS with both declared integer finds the same worst hour.
 
 **5. Current practice vs our recommendation (Backtest_Fri, Sim_Results).**
 
@@ -105,6 +108,7 @@ All numbers are per day for one cluster with a 72-GPU quota, at an assumed $3 pe
 | 1,000 days: mean coverage | 99.99% | 97.8% | 98.7% | **99.2%** |
 | 1,000 days: share of days ≥ 99% | 100% | 13% | 57% | **72%** |
 | 1,000 days: worst-hour shortfall, 90th pct | 0% | 27% | 12% | **12%** |
+| 1,000 days: days meeting both rules (99% and no hour > 5% short) | 99.5% | 1% | 41% | **31%** |
 | 1,000 days: backlog clearing time, 90th pct (min, proxy) | 0 | 40 | 78 | **15** |
 
 The adaptive plan is the Solver plan, rescaled every hour by actual/forecast demand over the last 6 hours.
@@ -113,16 +117,27 @@ The adaptive plan is the Solver plan, rescaled every hour by actual/forecast dem
 - The real Friday ran 11% below forecast. The static plan therefore over-served (99.5%), while the adaptive plan shut GPUs down and saved a further $209.
 - Excel's `Backtest_Fri` and the R replay give identical numbers.
 
-**6. Pick the safety buffer by how strict the service promise is (Sim_Results frontier, adaptive plan).** "99% on average" is not the same promise as "99% every day": with the base buffer only 72% of simulated days reach 99%.
+**6. Compare at the same service promise (Sim_Results, Dashboard).** "99% on average" is not "99% every day": with the base buffer only 72% of simulated days reach 99%, and only 31% meet both rules (99% of the day AND no hour more than 5% short) on the same day. So each policy is tuned to its cheapest setting that keeps a given promise (fleet size N = 40–72, reactive headroom 0–60%, buffer z = 0–2.5 in steps of 0.125):
 
-| Service promise | Buffer | GPU cost / day | Saving vs fixed | Days ≥ 99% | Worst hour short, 90th pct |
+| Service promise (1,000 simulated days) | Adaptive plan | Static plan | Fixed fleet | Reactive | Best vs fixed fleet, same promise |
 |---|---|---|---|---|---|
-| 99% on average | GRG, ~3.9% | $3,647 | 23% | 72% | 11.6% |
-| 99% on at least 9 days in 10 (**our default**) | z = 1.0, ~6% | $3,725 | 22% | 94% | 8.6% |
-| ... and worst hour ≤ 5% short on 9 days in 10 | z = 2.0, ~12% | $3,943 | 17% | 99.6% | 3.6% |
-| Current practice A: fixed fleet | 66 GPUs | $4,752 | 0% | 100% | 0% |
+| 99% of the work on average | **$3,626** (z = 0.5) | $3,656 (z = 0.875) | $4,104 (N = 57) | $4,327 (13%) | −12% |
+| 99% on at least 9 days in 10 (**our default**) | **$3,725** (z = 1) | $3,791 (z = 1.5) | $4,320 (N = 60) | $4,608 (23%) | −14% |
+| 99% AND no hour > 5% short, on the same day, 9 days in 10 | **$3,895** (z = 1.75) | $3,899 (z = 2) | $4,536 (N = 63) | $4,837 (37%) | −14% |
+| Current practice A: fleet sized for the peak | | | $4,752 (N = 66) | | |
 
-Even the strictest option stays 17% cheaper than the fixed fleet. (z = 1.5 gives 99.3% of days and a 5.9% worst hour for $3,837.)
+(The base plan, with the GRG buffer from the Excel model, also keeps the first promise, at $3,647.)
+
+- **Planning beats a right-sized fixed fleet by 12–14% at the same promise.** The 23% headline compares with the peak-sized fleet that is current practice; this is the fairer, service-matched number.
+- **The tuned reactive autoscaler costs 5–7% more than a right-sized fixed fleet at the same promise.** It reacts an hour late, so it must carry large headroom.
+- **Adapting is not always better.** At the strictest promise, adaptive (z = 1.75) and static (z = 2) cost the same. The difference appears when the whole day runs above or below the forecast:
+
+  | Strictest promise: GPU cost / days meeting both rules | Day 11% below forecast | Normal day | Day 5% above | Day 10% above |
+  |---|---|---|---|---|
+  | Adaptive plan, z = 1.75 | $3,543 / 97% | $3,895 / 90% | $4,050 / 79% | $4,198 / 54% |
+  | Static plan, z = 2 | $3,899 / 100% | $3,899 / 93% | $3,899 / 68% | $3,899 / 31% |
+
+  If the demand level is known to be stable, a large static buffer is a fair and simpler choice. If whole days can shift (the real Friday ran 11% below forecast), adapt every hour.
 
 **7. When the advice changes (Sensitivity, Startup_CPM, Sourcing).**
 - **Faster start-up is not worth buying once you plan ahead.** Cutting start-up to 15 minutes costs $258 per day (critical-path crashing LP), but zero lead time is worth only $4 per day to the adaptive plan. It is worth $112 per day to the reactive rule.
@@ -139,5 +154,7 @@ Even the strictest option stays 17% cheaper than the fixed fleet. (z = 1.5 gives
 - **What the trace lacks:** GPU counts, latency and prices. Throughput, prices, warm-up time, start limits and the cluster quota are planning assumptions. Each is listed in the `Inputs` sheet with its rationale and varied in `Sensitivity`.
 - **What the results describe:** a modeled cluster, not Azure's real operations. "Shortfall" is workload not served within its hour; it waits in a backlog. Its $9/GPU-hour price is an assumed penalty (risk weight), not a payment.
 - **Validation is limited:** one held-out day (Friday) plus 1,000 simulated days whose error model is estimated from only 4 weekdays. Treat the simulation as scenario analysis of short-term variability, not a measured long-run SLA; holidays, seasonality and week-to-week change are not covered.
+- **Tied optimal plans:** some models have many equally good solutions (for example "minimize total shortfall" on the MaxMin sheet). Where the choice of tied plan could change a reported number, we report bounds that hold for every optimal plan.
+- **Start-up lead time** is fixed by the model structure (a GPU started in hour t serves from t+1). The `LeadTime` cell on `Inputs` is shown for reference only; the R simulation varies it separately (0, 1, 2 hours).
 - **Day count:** the conversation trace covers exactly 7 days (Sun May 12 – Sat May 18, 2024, UTC). Our proposal mentioned ~10 days, so we train on Mon–Thu and test on Friday.
 - **Raw data:** the raw CSVs (1.8 GB) are not included in the zip. `R/01_clean_aggregate.R` rebuilds the hourly file from them.
