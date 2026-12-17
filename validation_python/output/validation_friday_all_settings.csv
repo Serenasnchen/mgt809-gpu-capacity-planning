@@ -1,0 +1,18 @@
+promise,group,label,gpu_cost,coverage,worst,worst_hour_utc,hours_over5,daily_ok,both_ok
+Mean 99%,Adaptive plan,z = 0.5,3372.0,0.9872222255348284,0.11440727853238963,0,2,False,False
+Mean 99%,Static plan,z = 0.875,3655.5,0.9983861784077623,0.025848006385628598,0,0,True,True
+Mean 99%,Fixed fleet,N = 57,4104.0,1.0,0.0,-1,0,True,True
+Mean 99%,Reactive,headroom 13%,3967.5,0.9779838205818316,0.24724618675253118,0,2,False,False
+Daily 99% on 9/10 days,Adaptive plan,z = 1,3459.0,0.9944526959613794,0.07012764245900911,0,1,True,False
+Daily 99% on 9/10 days,Static plan,z = 1.5,3790.5,1.0,0.0,-1,0,True,True
+Daily 99% on 9/10 days,Fixed fleet,N = 60,4320.0,1.0,0.0,-1,0,True,True
+Daily 99% on 9/10 days,Reactive,headroom 23%,4329.0,0.986169242844994,0.1808267326424604,0,2,False,False
+Joint (99% + hour<=5%) on 9/10 days,Adaptive plan,z = 1.75,3625.5,0.9988576244124177,0.025848006385628598,0,0,True,True
+Joint (99% + hour<=5%) on 9/10 days,Static plan,z = 2,3898.5,1.0,0.0,-1,0,True,True
+Joint (99% + hour<=5%) on 9/10 days,Fixed fleet,N = 63,4536.0,1.0,0.0,-1,0,True,True
+Joint (99% + hour<=5%) on 9/10 days,Reactive,headroom 37%,4689.0,1.0,0.0,-1,0,True,True
+Joint (99% + hour<=5%) on 9/10 days,Adaptive plan,z = 2 (extra check),3670.5,0.9988576244124177,0.025848006385628598,0,0,True,True
+Base policies (README table),Base Adaptive (GRG buffer),GRG buffer (avg 3.9%),3393.0,0.9872222255348284,0.10144158408846966,1,2,False,False
+Base policies (README table),Base Static (GRG buffer),GRG buffer (avg 3.9%),3601.5,0.9950501368286582,0.04017623754904714,1,0,True,True
+Base policies (README table),Fixed fleet,N = 66 (peak),4752.0,1.0,0.0,-1,0,True,True
+Base policies (README table),Reactive,Evo-tuned h = 5%,3715.5,0.9658609055966371,0.2915258228259117,0,4,False,False

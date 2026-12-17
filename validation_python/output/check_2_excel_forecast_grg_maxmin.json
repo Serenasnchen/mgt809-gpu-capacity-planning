@@ -1,0 +1,35 @@
+{
+ "forecast_max_abs_diff_GPUs": 6.394884621840902e-14,
+ "forecast_R2": 0.8832615705700453,
+ "sd_day": [
+  0.0422329931920158,
+  0.0422329931920158
+ ],
+ "sd_hour_max_abs_diff": 2.0816681711721685e-16,
+ "sd_total_max_abs_diff": 2.0816681711721685e-16,
+ "peak_need_MonThu": 65.2347119047619,
+ "GRG_zstar_exact": 0.6253595505018723,
+ "GRG_solver_z_range": [
+  0.6252967586531053,
+  0.6254071400871116
+ ],
+ "GRG_objective_exact": 3674.540350677556,
+ "GRG_objective_excel": 3674.540287165572,
+ "GRG_newsvendor_z_no_target": 0.4307272992954576,
+ "GRG_avg_buffer_exact": 0.03864433020302971,
+ "base_plan_feasibility": {
+  "starts_ok": true,
+  "quota_ok": true,
+  "flow_ok": true,
+  "hourcap_ok": true,
+  "coverage": 0.9900371612556501,
+  "worst_hour_short": 0.042037690306637954,
+  "cost": 3601.5,
+  "gpu_hours": 1200.5,
+  "starts": 40.999999999999986,
+  "peak": 62
+ },
+ "maxmin_m_exact_lower": 0.9463029488921165,
+ "maxmin_budget": 3493.455,
+ "min_total_shortfall_cov_exact": 0.965420530247094
+}

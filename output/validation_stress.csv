@@ -1,0 +1,79 @@
+"scenario","promise","group","label","gpu_cost_mean","coverage_mean","p_meet_99","p_meet_both","worst_p90"
+"Same error model (seed 2026)","Mean 99%","Adaptive plan","z = 0.5",3624.6705,0.990939164019948,0.6481,0.263,0.110813912965557
+"Same error model (seed 2026)","Mean 99%","Static plan","z = 0.875",3655.5,0.991644640549558,0.7211,0.5494,0.0975995278473188
+"Same error model (seed 2026)","Mean 99%","Fixed fleet","N = 57",4104,0.990709579682059,0.6041,0.2887,0.129397532448997
+"Same error model (seed 2026)","Mean 99%","Reactive","headroom 13%",4323.1866,0.990700399308521,0.6567,0.2684,0.217189728961325
+"Same error model (seed 2026)","Daily 99% on 9/10 days","Adaptive plan","z = 1",3723.95595,0.99626043493799,0.951,0.6427,0.0838954269783421
+"Same error model (seed 2026)","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.997431168083148,0.932,0.8309,0.0630604690581749
+"Same error model (seed 2026)","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.996788814689897,0.9293,0.6874,0.0835763499463124
+"Same error model (seed 2026)","Daily 99% on 9/10 days","Reactive","headroom 23%",4606.57575,0.997047554485306,0.9064,0.6861,0.129525305216802
+"Same error model (seed 2026)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",3894.02415,0.999219832439293,0.9978,0.9212,0.0432954999367939
+"Same error model (seed 2026)","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.99918608265858,0.9865,0.9469,0.0349474479126932
+"Same error model (seed 2026)","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.999274146740566,0.9954,0.9421,0.037755167443628
+"Same error model (seed 2026)","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4836.35955,0.999414485091454,0.9928,0.9184,0.0418710568778891
+"Same error model (seed 2026)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",3942.42015,0.999535133287276,0.9988,0.9496,0.0307467930895328
+"Whole day +5% above forecast","Mean 99%","Adaptive plan","z = 0.5",3771.64875,0.987002588845332,0.3793,0.1324,0.139994122438912
+"Whole day +5% above forecast","Mean 99%","Static plan","z = 0.875",3655.5,0.973253914939922,0.2831,0.1755,0.140570978902209
+"Whole day +5% above forecast","Mean 99%","Fixed fleet","N = 57",4104,0.980927526448468,0.219,0.0658,0.170854792808568
+"Whole day +5% above forecast","Mean 99%","Reactive","headroom 13%",4479.0162,0.987767655036021,0.5308,0.1669,0.25036212606033
+"Whole day +5% above forecast","Daily 99% on 9/10 days","Adaptive plan","z = 1",3872.67225,0.993776773275353,0.808,0.4436,0.108974125415969
+"Whole day +5% above forecast","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.988118011955659,0.6095,0.4468,0.107676637198262
+"Whole day +5% above forecast","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.99110353776686,0.6255,0.307,0.12721557137744
+"Whole day +5% above forecast","Daily 99% on 9/10 days","Reactive","headroom 23%",4708.9584,0.995259674415031,0.85,0.51,0.164320808043948
+"Whole day +5% above forecast","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",4050.14085,0.998185462715167,0.9798,0.8037,0.0702316252019157
+"Whole day +5% above forecast","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.994779363230921,0.8323,0.7001,0.0809023313454222
+"Whole day +5% above forecast","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.996788814689897,0.9293,0.6874,0.0835763499463124
+"Whole day +5% above forecast","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4893.2079,0.998570425421022,0.9782,0.7905,0.0844105798116345
+"Whole day +5% above forecast","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",4099.4445,0.998664688931647,0.9862,0.8434,0.0650813996822
+"Whole day -11% (Friday-like)","Mean 99%","Adaptive plan","z = 0.5",3298.0233,0.994463202131433,0.9284,0.4657,0.0881170848488586
+"Whole day -11% (Friday-like)","Mean 99%","Static plan","z = 0.875",3655.5,0.99993081263372,0.9998,0.9959,0
+"Whole day -11% (Friday-like)","Mean 99%","Fixed fleet","N = 57",4104,0.99961785324548,0.9984,0.9727,0.0217949802797717
+"Whole day -11% (Friday-like)","Mean 99%","Reactive","headroom 13%",3914.27895,0.994767011484132,0.8272,0.4877,0.155877600534668
+"Whole day -11% (Friday-like)","Daily 99% on 9/10 days","Adaptive plan","z = 1",3390.852,0.997960738997976,0.9974,0.8043,0.0644335089067433
+"Whole day -11% (Friday-like)","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.999991697733026,1,0.9997,0
+"Whole day -11% (Friday-like)","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.999972007891383,1,0.999,0
+"Whole day -11% (Friday-like)","Daily 99% on 9/10 days","Reactive","headroom 23%",4234.72665,0.998812165217187,0.9677,0.867,0.0675027304155318
+"Whole day -11% (Friday-like)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",3541.88295,0.999690227779602,1,0.9769,0.0221426100294252
+"Whole day -11% (Friday-like)","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.999998831571539,1,1,0
+"Whole day -11% (Friday-like)","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.999998984257508,1,1,0
+"Whole day -11% (Friday-like)","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4610.0709,0.999868768643231,0.9983,0.981,0
+"Whole day -11% (Friday-like)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",3587.02845,0.999887846917045,1,0.9936,0.00347568549139926
+"Day-level error s.d. x1.5","Mean 99%","Adaptive plan","z = 0.5",3624.3657,0.989629381566816,0.5937,0.2437,0.130429306290959
+"Day-level error s.d. x1.5","Mean 99%","Static plan","z = 0.875",3655.5,0.987081188519146,0.6531,0.5311,0.115464598841503
+"Day-level error s.d. x1.5","Mean 99%","Fixed fleet","N = 57",4104,0.989103478555865,0.5752,0.339,0.147458031944581
+"Day-level error s.d. x1.5","Mean 99%","Reactive","headroom 13%",4310.7246,0.989953534432473,0.6234,0.2618,0.230476161116253
+"Day-level error s.d. x1.5","Daily 99% on 9/10 days","Adaptive plan","z = 1",3723.11595,0.995198318000505,0.8814,0.5828,0.099811143097259
+"Day-level error s.d. x1.5","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.994648781994684,0.8407,0.7514,0.0815465398282678
+"Day-level error s.d. x1.5","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.995507190079366,0.8424,0.635,0.102587402046928
+"Day-level error s.d. x1.5","Daily 99% on 9/10 days","Reactive","headroom 23%",4585.24665,0.996380220349066,0.8787,0.6442,0.150016728950378
+"Day-level error s.d. x1.5","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",3892.7829,0.998628353618856,0.9782,0.8623,0.060806297162208
+"Day-level error s.d. x1.5","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.997707088423419,0.9349,0.8823,0.0542121274087226
+"Day-level error s.d. x1.5","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.998549730879965,0.97,0.8739,0.0577167721492741
+"Day-level error s.d. x1.5","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4826.0619,0.99903912127111,0.9813,0.8728,0.0638443171876587
+"Day-level error s.d. x1.5","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",3940.89975,0.998993683403493,0.9829,0.8922,0.0526969947894875
+"Hour errors autocorrelated (rho = 0.6)","Mean 99%","Adaptive plan","z = 0.5",3623.73315,0.990620847582165,0.6179,0.314,0.109612284305875
+"Hour errors autocorrelated (rho = 0.6)","Mean 99%","Static plan","z = 0.875",3655.5,0.991725398653097,0.7294,0.6063,0.0935067573698254
+"Hour errors autocorrelated (rho = 0.6)","Mean 99%","Fixed fleet","N = 57",4104,0.990775260912947,0.614,0.3432,0.125952494645931
+"Hour errors autocorrelated (rho = 0.6)","Mean 99%","Reactive","headroom 13%",4331.1003,0.992380579992386,0.7392,0.3182,0.190211919259876
+"Hour errors autocorrelated (rho = 0.6)","Daily 99% on 9/10 days","Adaptive plan","z = 1",3722.95545,0.996042299341628,0.9145,0.6684,0.0819169700522605
+"Hour errors autocorrelated (rho = 0.6)","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.997460830703691,0.928,0.8575,0.0590088530970244
+"Hour errors autocorrelated (rho = 0.6)","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.996827521481143,0.9225,0.7239,0.0799499943641383
+"Hour errors autocorrelated (rho = 0.6)","Daily 99% on 9/10 days","Reactive","headroom 23%",4612.6008,0.997832185502126,0.9429,0.7515,0.101833923649201
+"Hour errors autocorrelated (rho = 0.6)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",3892.7421,0.999131423112435,0.9946,0.9257,0.0420833924761022
+"Hour errors autocorrelated (rho = 0.6)","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.999195452698692,0.9827,0.9533,0.0306783686216775
+"Hour errors autocorrelated (rho = 0.6)","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.999284323314598,0.9937,0.9475,0.0339474940823452
+"Hour errors autocorrelated (rho = 0.6)","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4841.5758,0.999627450345526,0.9966,0.9467,0.0263043180099976
+"Hour errors autocorrelated (rho = 0.6)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",3941.2524,0.999488008928779,0.9967,0.9535,0.0289515855228124
+"Hour errors heavy-tailed (Laplace)","Mean 99%","Adaptive plan","z = 0.5",3626.0169,0.99130373517966,0.6686,0.2808,0.12835474667065
+"Hour errors heavy-tailed (Laplace)","Mean 99%","Static plan","z = 0.875",3655.5,0.991809416395565,0.7321,0.5044,0.115529407791488
+"Hour errors heavy-tailed (Laplace)","Mean 99%","Fixed fleet","N = 57",4104,0.990729232938519,0.6113,0.2937,0.132576588005317
+"Hour errors heavy-tailed (Laplace)","Mean 99%","Reactive","headroom 13%",4321.6767,0.990705541090282,0.668,0.2897,0.220992390827844
+"Hour errors heavy-tailed (Laplace)","Daily 99% on 9/10 days","Adaptive plan","z = 1",3724.94955,0.996097615799283,0.9316,0.5826,0.101101974801006
+"Hour errors heavy-tailed (Laplace)","Daily 99% on 9/10 days","Static plan","z = 1.5",3790.5,0.997223150257793,0.9325,0.761,0.0816693620119493
+"Hour errors heavy-tailed (Laplace)","Daily 99% on 9/10 days","Fixed fleet","N = 60",4320,0.996778408219842,0.9271,0.6886,0.0869227242161227
+"Hour errors heavy-tailed (Laplace)","Daily 99% on 9/10 days","Reactive","headroom 23%",4605.6816,0.996747098435564,0.8961,0.6815,0.138879463227893
+"Hour errors heavy-tailed (Laplace)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 1.75",3895.674,0.998908858514187,0.9949,0.8649,0.0599131985221435
+"Hour errors heavy-tailed (Laplace)","Joint (99% + hour<=5%) on 9/10 days","Static plan","z = 2",3898.5,0.998901171649378,0.9839,0.8854,0.0544999588454099
+"Hour errors heavy-tailed (Laplace)","Joint (99% + hour<=5%) on 9/10 days","Fixed fleet","N = 63",4536,0.99921387692563,0.9938,0.9272,0.0412688604269288
+"Hour errors heavy-tailed (Laplace)","Joint (99% + hour<=5%) on 9/10 days","Reactive","headroom 37%",4833.9807,0.99919492193471,0.9812,0.9056,0.0474406357610683
+"Hour errors heavy-tailed (Laplace)","Joint (99% + hour<=5%) on 9/10 days","Adaptive plan","z = 2 (extra check)",3943.16175,0.999256241589954,0.9969,0.9033,0.0486976979312448

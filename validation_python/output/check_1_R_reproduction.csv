@@ -1,0 +1,7 @@
+file,rows,values_compared,max_abs_diff,max_rel_diff,identical_to_1e9
+output/sim_summary.csv,4,44,3.637978807091713e-12,1.1710750649797393e-15,True
+output/sim_frontier.csv,30,180,4.996003610813204e-16,4.996003610813204e-16,True
+output/sim_promises.csv,12,84,4.996003610813204e-16,4.996003610813204e-16,True
+output/sim_promise_stress.csv,16,112,5.551115123125783e-16,5.551115123125783e-16,True
+output/sim_sensitivity.csv,46,276,5.4569682106375694e-12,3.786729220901181e-15,True
+output/backtest_check.csv,4,16,3.552713678800501e-14,2.1911815425682226e-15,True

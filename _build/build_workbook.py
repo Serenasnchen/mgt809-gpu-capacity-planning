@@ -31,8 +31,20 @@ sim_sens = rcsv("output/sim_sensitivity.csv")
 sim_hist = rcsv("output/sim_cost_hist.csv")
 sim_check = rcsv("output/backtest_check.csv")
 sim_prom = rcsv("output/sim_promises.csv")
-sim_stress = rcsv("output/sim_promise_stress.csv")
-PROM_ROW, STRESS_ROW = {}, {}
+# Independent validation (R/05_independent_validation.R, Ruiyan Ma)
+v_ind = rcsv("output/validation_independent.csv")
+v_str = rcsv("output/validation_stress.csv")
+v_need = rcsv("output/validation_stress_buffer_needed.csv")
+v_res = rcsv("output/validation_reselection.csv")
+v_fri = rcsv("output/validation_friday_all_settings.csv")
+SHORT = {"99% of the work on average": "Mean 99%", "99% on at least 9 days in 10": "Daily 99% on 9/10 days",
+         "99% AND no hour >5% short, 9 days in 10": "Joint (99% + hour<=5%) on 9/10 days"}
+LONG = {v: k for k, v in SHORT.items()}
+def wilson_py(ph, n, zq=1.96):
+    den = 1 + zq**2 / n; ctr = (ph + zq**2 / (2 * n)) / den
+    hw = zq * (ph * (1 - ph) / n + zq**2 / (4 * n**2)) ** 0.5 / den
+    return ctr - hw, ctr + hw
+PROM_ROW, STRESS_CELL = {}, {}
 xl_sweeps = rcsv("output/excel_sweeps.csv")
 xl_extra = json.load(open(os.path.join(ROOT, "_build", "excel_extra.json"))) if os.path.exists(os.path.join(ROOT, "_build", "excel_extra.json")) else {}
 
@@ -52,6 +64,7 @@ FILL_DEC = PatternFill("solid", fgColor="C6EFCE")
 FILL_CON = PatternFill("solid", fgColor="FCE4D6")
 FILL_OBJ = PatternFill("solid", fgColor="FFD966")
 FILL_KEY = PatternFill("solid", fgColor=LBLUE)
+FILL_BAD = PatternFill("solid", fgColor="F8CBAD")
 FILL_GREY = PatternFill("solid", fgColor="F2F2F2")
 thin = Side(style="thin", color="BFBFBF")
 BOX = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -87,6 +100,7 @@ def put(ws, ref, value, style=None, fmt=None, bold=False, note=False, align=None
     elif style == "con": c.fill = FILL_CON; c.border = BOX
     elif style == "obj": c.fill = FILL_OBJ; c.border = BOX; c.font = F_B
     elif style == "key": c.fill = FILL_KEY; c.border = BOX; c.font = F_B
+    elif style == "bad": c.fill = FILL_BAD; c.border = BOX
     elif style == "box": c.border = BOX
     elif style == "h": c.font = F_H; c.fill = FILL_H; c.alignment = CENTER; c.border = BOX
     elif style == "sec": c.font = F_SEC
@@ -135,7 +149,7 @@ steps = [
     ("1. Inputs", "All assumptions (blue cells on yellow). Change them here; every sheet updates."),
     ("2. Solver models", "Each green-shaded range is a Solver decision. Open Data > Solver on that sheet: the model is already saved there. Click Solve."),
     ("3. Order", "Forecast -> Buffer_GRG (solve) -> Plan_MILP (solve) -> LP_Shadow / MaxMin / Sourcing (solve) -> Backtest_Fri updates automatically."),
-    ("4. Simulation", "R/03_simulation.R reads data/plan_from_excel.csv and runs 1,000 demand scenarios, then re-tests the settings chosen for each service promise on 10,000 new scenarios (seed 2027). Results are pasted in Sim_Results and Sensitivity (Part B)."),
+    ("4. Simulation", "R/03_simulation.R reads data/plan_from_excel.csv and runs 1,000 demand scenarios. R/05_independent_validation.R (Ruiyan Ma) freezes the chosen settings and re-tests them on 10,000 + 100,000 new scenarios and under stress; R/04_friday_decision.R (Guo Yu) replays the real Friday for them. Results are pasted in Sim_Results and Sensitivity (Part B)."),
     ("5. Live vs pasted", "LIVE formulas (update when you change Inputs and re-solve): Forecast, Buffer_GRG, Plan_MILP, LP_Shadow, MaxMin, Sourcing, Reactive_Evo, Backtest_Fri, Startup_CPM and the 'Real Friday' table on Dashboard. PASTED snapshot from R: Sim_Results, Sensitivity Parts A-B, and the simulation tables on Dashboard."),
     ("6. Refresh the simulation", "After changing Inputs: re-solve Buffer_GRG and Plan_MILP, save, then in R run R/00_export_from_excel.R (reads sheet Export_for_R), R/02_forecast.R and R/03_simulation.R. If you changed capacity inputs (throughput, prices, warm-up, start limit, quota, targets), run python _build/plans_by_buffer_highs.py before R/03 so the frontier plans match (R/03 warns otherwise). New results appear in output/*.csv."),
     ("7. Solver add-in", "File > Options > Add-ins > Manage Excel Add-ins > Go > tick Solver Add-in. Integer models are saved with Integer Optimality = 0.1% (about 20 seconds each)."),
@@ -157,7 +171,7 @@ smap = [
     ("Sourcing", "Reserved contract vs on-demand GPUs vs outsourcing overflow to an API?", "Binary (either-or) variables; make-vs-buy (HW1 mask case)", "Simplex LP + binary/integer"),
     ("Reactive_Evo", "What is the best possible reactive autoscaling rule (fair baseline)?", "Genetic algorithm (New Haven delivery TSP)", "Evolutionary"),
     ("Backtest_Fri", "How would each policy have done on the real Friday, May 17?", "Historical replay; backlog recursion (MoWay case)", "Formulas"),
-    ("Sim_Results", "How do policies compare over 1,000 uncertain days?", "Monte Carlo simulation (SOM Airlines overbooking, MoWay)", "R: 03_simulation.R"),
+    ("Sim_Results", "How do policies compare over 1,000 uncertain days? Do the choices hold on new days?", "Monte Carlo simulation (SOM Airlines overbooking, MoWay); independent validation", "R: 03_simulation.R, 05_independent_validation.R"),
     ("Sensitivity", "When would our advice change?", "Sensitivity analysis: re-solving Solver + simulation sweeps", "Solver re-solves + R"),
     ("Startup_CPM", "Is it worth paying to make GPUs start faster?", "Critical path + crashing LP (Olan Builders)", "Simplex LP"),
 ]
@@ -790,7 +804,7 @@ ch.y_axis.title = "GPUs"; ch.x_axis.title = "Hour (UTC)"
 ws.add_chart(ch, "L3")
 
 # ======================================================================== SIM_RESULTS
-ws = sheet("Sim_Results", "Sim_Results - Monte Carlo: 1,000 uncertain days (R/03_simulation.R, set.seed(809)); promise checks on 10,000 new days (seed 2027)",
+ws = sheet("Sim_Results", "Sim_Results - Monte Carlo: 1,000 uncertain days (R/03_simulation.R, set.seed(809)) and independent validation on 110,000 new days (R/05)",
            "VALUES PASTED FROM R (snapshot of the delivered run, not live formulas). Demand = forecast x (1 + day shock + hour noise), errors estimated from only 4 weekdays: a scenario analysis of short-term variability, not a measured long-run SLA.",
            {"A": 3, "B": 40, "C": 14, "D": 14, "E": 14, "F": 14, "G": 14, "H": 14, "I": 14, "J": 14, "K": 14, "L": 14, "M": 14}, tab="00B050")
 put(ws, "B4", "Policy comparison (averages over 1,000 days unless noted)", "sec")
@@ -860,45 +874,136 @@ if sim_check:
         put(ws, f"D{rr}", float(r_["coverage"]), "box", "pct2"); put(ws, f"E{rr}", float(r_["worst"]), "box", "pct")
 P0 = C0 + 2 + len(sim_check) + 2 if sim_check else C0
 _nv = lambda v, fm: ("n/a", None) if v in ("", "NA") else (float(v), fm)
+def ci_txt(lo, hi, d=1):
+    if lo in (None, "", "NA"): return ""
+    return f"{100*float(lo):.{d}f}-{100*float(hi):.{d}f}%"
+def vrow(pr, g, extra=False):
+    for r_ in v_ind:
+        if r_["promise"] == SHORT.get(pr, pr) and r_["group"] == g and (("extra" in r_["label"]) == extra): return r_
+def vmeas(pr, r_):
+    if pr.startswith("99% of the work"): return r_["coverage_mean"], None, None, r_["rep_cov"]
+    if pr.startswith("99% on"): return r_["p_meet_99"], r_["p99_lo"], r_["p99_hi"], r_["rep_p99"]
+    return r_["p_meet_both"], r_["both_lo"], r_["both_hi"], r_["rep_both"]
+STRICT = "99% AND no hour >5% short, 9 days in 10"
 if sim_prom:
-    put(ws, f"B{P0}", "Same service promise: cheapest setting of each policy. Chosen on the 1,000 days above with a 95% margin; results on 10,000 NEW days (seed 2027)", "sec")
-    header(ws, P0 + 1, 2, ["Service promise", "Policy", "Chosen setting", "GPU cost (new days)", "Promise measure (new days)", "95% low",
-                           "95% high", "Measure on the 1,000 choosing days", "Days meeting 99%", "Days meeting both rules",
-                           "Worst hour (90th pct)", "Saving vs fixed fleet, same promise"], height=55)
-    for i, r_ in enumerate(sim_prom):
-        rr = P0 + 2 + i; PROM_ROW[(r_["promise"], r_["group"])] = rr
-        put(ws, f"B{rr}", r_["promise"], "box"); put(ws, f"C{rr}", r_["group"], "box"); put(ws, f"D{rr}", r_["label"], "box")
-        for j, (k, fm) in enumerate([("gpu_cost_mean", "usd"), ("value", "pct2"), ("value_lo", "pct2"), ("value_hi", "pct2"), ("sel_value", "pct2"),
-                                     ("p_meet_99", "pct"), ("p_meet_both", "pct"), ("worst_p90", "pct"), ("saving_vs_matched_fixed", "pct")]):
-            v_, f_ = _nv(r_[k], fm); put(ws, f"{CL(5+j)}{rr}", v_, "box", f_)
-    note(ws, f"B{P0 + 2 + len(sim_prom)}", "Pasted from R (output/sim_promises.csv). Promise measure = average coverage (first promise) or share of days meeting it. 'Both rules' = 99% of the day AND no hour more than 5% short, on the same day.")
-    note(ws, f"B{P0 + 3 + len(sim_prom)}", "Why two samples: a setting picked on the same days it is scored on looks better than it is. 95% intervals: Wilson for shares of days, mean +/- 1.96 s.e. for coverage. More days shrink simulation noise only; the error model still comes from 4 weekdays.")
-sim_val = rcsv("output/sim_promise_validation.csv")
-V0 = P0 + 5 + (len(sim_prom) if sim_prom else 0)
-if sim_val:
-    put(ws, f"B{V0}", "Check: choosing by the point estimate vs with a 95% margin (both re-tested on the 10,000 new days)", "sec")
-    header(ws, V0 + 1, 2, ["Service promise", "Policy", "Rule", "Chosen setting", "Measure on 1,000 days", "95% low (1,000 days)",
-                           "GPU cost (new days)", "Measure (new days)", "95% low (new days)", "95% high (new days)", "Keeps promise on new days?"], height=55)
-    for i, r_ in enumerate(sim_val):
-        rr = V0 + 2 + i
-        for j, (k, fm) in enumerate([("promise", None), ("group", None), ("rule", None), ("label", None), ("sel_value", "pct2"), ("sel_lo", "pct2"),
-                                     ("gpu_cost_mean", "usd"), ("value", "pct2"), ("value_lo", "pct2"), ("value_hi", "pct2"), ("holds_95", None)]):
-            v_ = r_[k]
-            if fm: v_, fm = _nv(v_, fm)
-            elif k == "holds_95": v_ = "yes (95%)" if v_ == "TRUE" else ("yes" if r_["holds"] == "TRUE" else "NO")
-            put(ws, f"{CL(2+j)}{rr}", v_, "box", fm)
-S0 = V0 + 4 + (len(sim_val) if sim_val else 0)
+    put(ws, f"B{P0}", "Same service promise: cheapest setting of each policy on the 1,000 days, then FROZEN and re-tested on new days (R/05, Ruiyan Ma)", "sec")
+    header(ws, P0 + 1, 2, ["Service promise", "Policy", "Chosen setting", "GPU cost per day (1,000 days)", "Promise measure (1,000 days)",
+                           "95% interval (1,000 days)", "10,000 new days (seed 2026)", "95% interval (new days)",
+                           "100,000 more days (10 seeds)", "Verdict on new days", "Saving vs fixed fleet, same promise"], height=55)
+    rows_ = []
+    for r_ in sim_prom:
+        rows_.append((r_["promise"], r_["group"], r_["label"], r_["gpu_cost_mean"], r_["value"], r_["value_lo"], r_["value_hi"],
+                      vrow(r_["promise"], r_["group"]), r_["saving_vs_matched_fixed"]))
+        if r_["promise"] == STRICT and r_["group"] == "Reactive":
+            ex = vrow(STRICT, "Adaptive plan", extra=True)
+            if ex:
+                lo_, hi_ = wilson_py(float(ex["orig_both"]), 1000)
+                fx_ = next(float(q["gpu_cost_mean"]) for q in sim_prom if q["promise"] == STRICT and q["group"] == "Fixed fleet")
+                rows_.append((STRICT, "Adaptive plan (safety option)", "z = 2", ex["orig_cost"], ex["orig_both"], lo_, hi_, ex,
+                              1 - float(ex["orig_cost"]) / fx_))
+    for k_, (pr, g, lab, cost, val_, lo_, hi_, vr, sav) in enumerate(rows_):
+        rr = P0 + 2 + k_; PROM_ROW[(pr, g)] = rr
+        d_ = 2 if pr.startswith("99% of the work") else 1
+        put(ws, f"B{rr}", pr, "box"); put(ws, f"C{rr}", g, "box"); put(ws, f"D{rr}", lab, "box")
+        put(ws, f"E{rr}", float(cost), "box", "usd"); put(ws, f"F{rr}", float(val_), "box", "pct2" if d_ == 2 else "pct")
+        put(ws, f"G{rr}", ci_txt(lo_, hi_, d_), "box")
+        if vr:
+            nv, nlo, nhi, rep = vmeas(pr, vr)
+            put(ws, f"H{rr}", float(nv), "box", "pct2" if d_ == 2 else "pct"); put(ws, f"I{rr}", ci_txt(nlo, nhi, d_), "box")
+            put(ws, f"J{rr}", float(rep), "box", "pct2" if d_ == 2 else "pct")
+            put(ws, f"K{rr}", vr["verdict"].replace("PASS (robust)", "keeps promise"), "box")
+        put(ws, f"L{rr}", float(sav), "box", "pct")
+    nb = P0 + 2 + len(rows_)
+    note(ws, f"B{nb}", "Promise measure = average coverage (first promise) or share of days meeting it. 'Both rules' = 99% of the day AND no hour more than 5% short, on the same day. 95% intervals: Wilson for shares of days, mean +/- 1.96 s.e. for coverage.")
+    note(ws, f"B{nb+1}", "Validation rule: each setting is frozen at the value chosen on the 1,000 days; only the demand days are new; nothing is re-tuned. 'Keeps promise' = new-day estimate, 100,000-day mean and the lower 95% bound all meet the target.")
+    P_END = nb + 3
+else:
+    P_END = P0
 
-if sim_stress:
-    put(ws, f"B{S0}", "The planned policies chosen above when the whole day runs above or below the forecast (10,000 new days)", "sec")
-    header(ws, S0 + 1, 2, ["Service promise", "Policy", "Buffer z", "Whole-day shift", "GPU cost (mean)", "Daily coverage", "Days meeting 99%",
-                           "Days meeting both rules", "Worst hour (90th pct)"], height=42)
-    for i, r_ in enumerate(sim_stress):
-        rr = S0 + 2 + i; STRESS_ROW[(r_["promise"], r_["policy"], round(float(r_["shift"]), 2))] = rr
-        put(ws, f"B{rr}", r_["promise"], "box"); put(ws, f"C{rr}", r_["policy"], "box"); put(ws, f"D{rr}", float(r_["z"]), "box", "0.000")
-        put(ws, f"E{rr}", float(r_["shift"]), "box", "+0%;-0%;0%")
-        for j, (k, fm) in enumerate([("gpu_cost_mean", "usd"), ("coverage_mean", "pct2"), ("p_meet_99", "pct"), ("p_meet_both", "pct"), ("worst_p90", "pct")]):
-            put(ws, f"{CL(6+j)}{rr}", float(r_[k]), "box", fm)
+# Model risk: strict-promise settings under stress (R/05 Part 3)
+SC = [("Same error model (seed 2026)", "Same error model"), ("Whole day -11% (Friday-like)", "Whole day 11% below"),
+      ("Hour errors autocorrelated (rho = 0.6)", "Hour errors autocorrelated"), ("Hour errors heavy-tailed (Laplace)", "Hour errors heavy-tailed"),
+      ("Day-level error s.d. x1.5", "Day-level errors x1.5"), ("Whole day +5% above forecast", "Whole day 5% above")]
+STRICT_SET = [("Adaptive plan", "z = 1.75"), ("Static plan", "z = 2"), ("Fixed fleet", "N = 63"), ("Reactive", "headroom 37%"),
+              ("Adaptive plan", "z = 2 (extra check)")]
+S0 = P_END
+if v_str:
+    put(ws, f"B{S0}", "Model risk: the strictest-promise settings on the same 10,000 new days when the error model is wrong (R/05 Part 3)", "sec")
+    header(ws, S0 + 1, 2, ["Setting", "Measure"] + [lab for _, lab in SC], height=42)
+    rr = S0 + 2
+    for key, fm in [("p_meet_both", "pct"), ("gpu_cost_mean", "usd")]:
+        for g, lab in STRICT_SET:
+            nm_ = f"{g}, {lab.replace(' (extra check)', ' (safety option)')}"
+            put(ws, f"B{rr}", nm_, "box"); put(ws, f"C{rr}", "Days meeting both rules" if key == "p_meet_both" else "GPU cost per day", "box")
+            for j_, (sc, _) in enumerate(SC):
+                r_ = next((q for q in v_str if q["scenario"] == sc and q["promise"].startswith("Joint") and q["group"] == g and q["label"] == lab), None)
+                if not r_: continue
+                v_ = float(r_[key]); col_ = CL(4 + j_)
+                put(ws, f"{col_}{rr}", v_, ("bad" if v_ < 0.9 else "box") if key == "p_meet_both" else "box", fm)
+                STRESS_CELL[(g, lab, sc, key)] = f"{col_}{rr}"
+            rr += 1
+    note(ws, f"B{rr}", "Red = below the 90% promise. Same seed-2026 days with one change each; hour-error variants keep the same standard deviation. The day-level error s.d. (4.2%) comes from only four day means (95% interval about 2.4%-15.7%), and the real Friday was a -2.6 s.d. day under it.")
+    rr += 2
+    if v_need:
+        put(ws, f"B{rr}", "Buffer needed to restore the strictest promise under each stress (cheapest setting meeting both rules on >= 90% of days; R/05 Part 3b)", "sec")
+        header(ws, rr + 1, 2, ["Stress", "Adaptive plan", "Static plan", "Fixed fleet", "Best planned vs fixed"], height=30)
+        rr += 2
+        for sc in ["Day-level error s.d. x1.5", "Hour errors heavy-tailed (Laplace)", "Whole day +5% above forecast"]:
+            put(ws, f"B{rr}", dict(SC)[sc], "box"); best_ = {}
+            for j_, g in enumerate(["Adaptive plan", "Static plan", "Fixed fleet"]):
+                ok_ = sorted([q for q in v_need if q["scenario"] == sc and q["group"] == g and float(q["p_meet_both"]) >= 0.9], key=lambda q: float(q["gpu_cost_mean"]))
+                if ok_:
+                    q = ok_[0]; best_[g] = float(q["gpu_cost_mean"])
+                    kn = f"{float(q['knob']):g} GPUs" if g == "Fixed fleet" else f"z = {float(q['knob']):g}"
+                    txt = f"{kn}: ${float(q['gpu_cost_mean']):,.0f} ({100*float(q['p_meet_both']):.1f}%)"
+                else: txt = "not reached (z up to 2.5)" if g != "Fixed fleet" else "not reached"
+                put(ws, f"{CL(3+j_)}{rr}", txt, "box")
+            pl_ = [best_[g] for g in ["Adaptive plan", "Static plan"] if g in best_]
+            if pl_ and "Fixed fleet" in best_: put(ws, f"F{rr}", min(pl_) / best_["Fixed fleet"] - 1, "box", "pct")
+            rr += 1
+        note(ws, f"B{rr}", "The planned policies stay 13-15% below a fixed fleet that keeps the same promise; what moves is the buffer. Only the adaptive plan can absorb a whole-day shift.")
+        rr += 2
+    S_END = rr
+else:
+    S_END = S0
+
+# Correction check (R/05 Part 4) and Friday replay (Part 5)
+rr = S_END
+def knob_txt(g, k):
+    k = float(k)
+    return f"N = {k:g}" if g == "Fixed fleet" else (f"headroom {100*k:.0f}%" if g == "Reactive" else f"z = {k:g}")
+if v_res:
+    put(ws, f"B{rr}", "Correction check: re-select the cheapest setting on the 10,000 new days, confirm on the other 100,000 (R/05 Part 4)", "sec")
+    header(ws, rr + 1, 2, ["Service promise", "Policy", "Chosen on 1,000 days", "Cost (1,000 days)", "Re-selected on 10,000 days",
+                           "Cost (100,000 days)", "Promise measure (100,000 days)", "Saving vs fixed fleet (100,000 days)"], height=55)
+    rr += 2
+    for q in v_res:
+        pr = LONG.get(q["promise"], q["promise"])
+        put(ws, f"B{rr}", pr, "box"); put(ws, f"C{rr}", q["group"], "box")
+        put(ws, f"D{rr}", knob_txt(q["group"], q["original_knob"]), "box"); put(ws, f"E{rr}", float(q["original_cost"]), "box", "usd")
+        ch_ = abs(float(q["reselected_knob"]) - float(q["original_knob"])) > 1e-9
+        put(ws, f"F{rr}", knob_txt(q["group"], q["reselected_knob"]), "key" if ch_ else "box")
+        put(ws, f"G{rr}", float(q["confirm_cost_B"]), "box", "usd")
+        put(ws, f"H{rr}", float(q["metric_B"]), "box", "pct2" if pr.startswith("99% of the work") else "pct")
+        put(ws, f"I{rr}", float(q["saving_vs_matched_fixed_B"]), "box", "pct")
+        rr += 1
+    note(ws, f"B{rr}", "Shaded = a different setting with more days. 1,000 days give about +/-1.9 points on a pass rate, too little to rank settings near 90%: at the strictest promise adaptive and static are a tie (within 1%). The 12-15% saving vs a fixed fleet holds.")
+    rr += 2
+if v_fri:
+    put(ws, f"B{rr}", "Real Friday, May 17: every chosen setting replayed on the observed demand (R/05 Part 5; R/04 prints the same)", "sec")
+    header(ws, rr + 1, 2, ["Service promise", "Policy", "Setting", "GPU cost", "Daily coverage", "Worst hour short", "Worst hour (UTC)",
+                           "Meets daily rule", "Meets both rules"], height=42)
+    rr += 2
+    for q in v_fri:
+        if q["promise"].startswith("Base"): continue
+        put(ws, f"B{rr}", LONG.get(q["promise"], q["promise"]), "box"); put(ws, f"C{rr}", q["group"], "box")
+        put(ws, f"D{rr}", q["label"].replace(" (extra check)", " (safety option)"), "box")
+        put(ws, f"E{rr}", float(q["gpu_cost"]), "box", "usd2"); put(ws, f"F{rr}", float(q["coverage"]), "box", "pct2")
+        put(ws, f"G{rr}", float(q["worst"]), "bad" if float(q["worst"]) > 0.05 + 1e-12 else "box", "pct2")
+        put(ws, f"H{rr}", "-" if q["worst_hour_utc"] in ("", "NA") else f"{int(float(q['worst_hour_utc'])):02d}:00", "box")
+        put(ws, f"I{rr}", "yes" if q["daily_ok"] == "TRUE" else "no", "box"); put(ws, f"J{rr}", "yes" if q["both_ok"] == "TRUE" else "no", "box")
+        rr += 1
+    note(ws, f"B{rr}", "One observed day cannot measure reliability, but it shows why the hourly rule matters: a setting can serve 99% of the day and still leave one hour far short.")
 
 # ======================================================================== SENSITIVITY
 ws = sheet("Sensitivity", "Sensitivity - when would our advice change?",
@@ -934,7 +1039,7 @@ for fpath, heads, keys, fmts_ in SWEEP_FILES:
                 put(ws, f"{CL(2+j)}{rr}", v, "box", fm)
             rr += 1
         rr += 1
-note(ws, f"B{rr}", "Solver codes: 0 = optimal; 14 = integer optimum within 0.1% tolerance; 5 = infeasible (no plan meets the rules).")
+note(ws, f"B{rr}", "Solver codes: 0 = optimal; 14 = integer optimum within 0.1% tolerance; 5 = infeasible (no plan meets the rules). An exact re-solve (Ruiyan Ma, validation_python/) finds 20 of the 29 points exact and 8 at most $1.50 above the optimum.")
 note(ws, f"B{rr+1}", "HiGHS = same Plan_MILP model solved exactly in Python (_build/plans_by_buffer_highs.py): Excel took >10 min at z = 0.5. Check: z = 0 gives $3,469.50 in both; z = 0.25 gives $3,522.00 in Excel vs $3,520.50 exact.")
 rr += 2
 put(ws, "K4", "B. Re-running the simulation (R) - values pasted from output/sim_sensitivity.csv", "sec")
@@ -1062,42 +1167,55 @@ def _srow(key): return 6 + _mk.index(key)
 GR = ["Adaptive plan", "Static plan", "Fixed fleet", "Reactive"]
 P_NAMES = list(dict.fromkeys(r_["promise"] for r_ in sim_prom)) if sim_prom else []
 _num = lambda v: None if v in ("", "NA", None) else float(v)
-put(ws, f"B{rk}", "Same service promise: cheapest setting of each policy (GPU cost/day on 10,000 new days)", "sec")
+put(ws, f"B{rk}", "Same service promise: cheapest setting of each policy (GPU cost per day, 1,000 simulated days)", "sec")
 header(ws, rk + 1, 2, ["Service promise", "Adaptive plan", "Static plan", "Fixed fleet", "Reactive"], height=30)
 rr = rk + 2
 for pr in P_NAMES:
     recs = {r_["group"]: r_ for r_ in sim_prom if r_["promise"] == pr}
     costs = {g: _num(recs[g]["gpu_cost_mean"]) for g in GR if _num(recs[g]["gpu_cost_mean"]) is not None}
-    best = min(costs, key=costs.get)
+    order = sorted(costs, key=costs.get); best = order[0]
+    tie = len(order) > 1 and costs[order[1]] / costs[best] - 1 < 0.005
     put(ws, f"B{rr}", pr, "box", bold=True)
     for j, g in enumerate(GR):
-        put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!E{PROM_ROW[(pr, g)]}" if g in costs else "not reached", "key" if g == best else "box", "usd")
+        put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!E{PROM_ROW[(pr, g)]}" if g in costs else "not reached",
+            "key" if (g == best or (tie and g == order[1])) else "box", "usd")
     sv = _num(recs[best]["saving_vs_matched_fixed"])
-    put(ws, f"B{rr+1}", f"{best} cheapest: {sv:.0%} below a fixed fleet with this promise", note=True)
+    txt = (f"{best.split()[0]} and {order[1].split()[0].lower()} tie (${costs[order[1]] - costs[best]:,.0f}/day apart): {sv:.0%} below a fixed fleet" if tie
+           else f"{best} cheapest: {sv:.0%} below a fixed fleet with this promise")
+    put(ws, f"B{rr+1}", txt, note=True)
     for j, g in enumerate(GR):
         c = put(ws, f"{CL(3+j)}{rr+1}", recs[g]["label"] if g in costs else "", note=True); c.alignment = CENTER
     rr += 2
 put(ws, f"B{rr}", "Current practice A: fixed fleet sized for the peak (66 GPUs)", "box")
 put(ws, f"E{rr}", f"=Sim_Results!C{_srow('gpu_cost_mean')}", "box", "usd")
 rr += 1
-note(ws, f"B{rr}", "Shaded = cheapest for that promise. 'Both rules' = the day serves 99% AND no hour is more than 5% short, on the same day.")
-note(ws, f"B{rr+1}", "Settings chosen with a 95% safety margin; on 10,000 new days every one keeps its promise with 95% confidence (Sim_Results). Pasted from R; scenario analysis with errors from 4 weekdays, not a measured SLA.")
+note(ws, f"B{rr}", "Shaded = cheapest for that promise (both shaded = a tie, within 0.5%). 'Both rules' = the day serves 99% AND no hour is more than 5% short, on the same day.")
+note(ws, f"B{rr+1}", "Independent validation (R/05, Ruiyan Ma): every setting frozen and re-run on 10,000 + 100,000 new days; all 12 keep their promise (Sim_Results). Pass rates assume our 4-weekday error model.")
 rr += 3
-if sim_stress and P_NAMES:
-    strict = P_NAMES[-1]
-    put(ws, f"B{rr}", "Strictest promise: what if the whole day runs below or above the forecast?", "sec")
-    header(ws, rr + 1, 2, ["Plan chosen above", "Normal day", "Whole day 11% below", "Whole day 5% above", "Whole day 10% above"], height=30)
+if STRESS_CELL:
+    put(ws, f"B{rr}", "Strictest promise: what if the error model is wrong? (10,000 new days each, R/05)", "sec")
+    DS = [("Same error model (seed 2026)", "Same error model"), ("Whole day -11% (Friday-like)", "Whole day 11% below"),
+          ("Whole day +5% above forecast", "Whole day 5% above"), ("Day-level error s.d. x1.5", "Day-level errors x1.5")]
+    header(ws, rr + 1, 2, ["Setting"] + [lab for _, lab in DS], height=30)
     rr += 2
-    for g in ["Adaptive plan", "Static plan"]:
-        zs_ = [r_["z"] for r_ in sim_stress if r_["promise"] == strict and r_["policy"] == g]
-        if not zs_: continue
-        for lab_, col_, fm_ in [("days meeting both rules", "I", "pct"), ("GPU cost per day", "F", "usd")]:
-            put(ws, f"B{rr}", f"{g} (z = {float(zs_[0]):g}): {lab_}", "box")
-            for j, sh_ in enumerate([0.0, -0.11, 0.05, 0.10]):
-                put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!{col_}{STRESS_ROW[(strict, g, sh_)]}", "key", fm_)
-            rr += 1
-    note(ws, f"B{rr}", "Pasted from R (output/sim_promise_stress.csv, 10,000 new days per column). The adaptive plan rescales every hour; the static plan keeps its schedule.")
-    rr += 2
+    for g, lab, key, fm, txt in [("Adaptive plan", "z = 1.75", "p_meet_both", "pct", "Adaptive z = 1.75: days meeting both rules"),
+                                 ("Static plan", "z = 2", "p_meet_both", "pct", "Static z = 2: days meeting both rules"),
+                                 ("Adaptive plan", "z = 2 (extra check)", "p_meet_both", "pct", "Adaptive z = 2 (safety option): days meeting both rules"),
+                                 ("Adaptive plan", "z = 1.75", "gpu_cost_mean", "usd", "Adaptive z = 1.75: GPU cost per day"),
+                                 ("Static plan", "z = 2", "gpu_cost_mean", "usd", "Static z = 2: GPU cost per day")]:
+        put(ws, f"B{rr}", txt, "box")
+        for j, (sc, _) in enumerate(DS):
+            ref = STRESS_CELL.get((g, lab, sc, key))
+            if not ref: continue
+            v_ = next(float(q[key]) for q in v_str if q["scenario"] == sc and q["promise"].startswith("Joint") and q["group"] == g and q["label"] == lab)
+            put(ws, f"{CL(3+j)}{rr}", f"=Sim_Results!{ref}", "bad" if (key == "p_meet_both" and v_ < 0.9) else "key", fm)
+        rr += 1
+    fz = next((q for q in v_fri if q["promise"].startswith("Daily") and q["group"] == "Adaptive plan"), None)
+    note(ws, f"B{rr}", "Red = below the 90% promise; a buffer of z = 2.1 restores it, and only the adaptive plan can absorb a whole-day shift (Sim_Results).")
+    if fz:
+        note(ws, f"B{rr+1}", f"Real Friday: adaptive z = 1 served {100*float(fz['coverage']):.2f}% of the day but was {100*float(fz['worst']):.1f}% short at "
+                             f"{int(float(fz['worst_hour_utc'])):02d}:00 UTC; every strictest-promise setting kept all hours within 5%.")
+    rr += 3
 r2 = rr
 put(ws, f"B{r2}", "Supporting results (each from its own Solver model)", "sec")
 sup = [("Core plan cost (Plan_MILP)", "=Plan_MILP!M36", "usd"), ("Saving vs fixed fleet (plan)", "=Plan_MILP!R13", "pct"),

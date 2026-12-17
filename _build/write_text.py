@@ -28,25 +28,42 @@ z1 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 1.00"))
 z2 = next((r for r in front if r["label"].startswith("Adaptive plan, z = 2.00")), None)
 
 re_eq = next((r for r in front if r["group"] == "Reactive" and f(r["coverage_mean"]) >= f(ad["coverage_mean"])), None)
-prom = rcsv("output/sim_promises.csv"); stress = rcsv("output/sim_promise_stress.csv")
+prom = rcsv("output/sim_promises.csv")
 P_NAMES = list(dict.fromkeys(r["promise"] for r in prom))
 pg = lambda pr, g: next(r for r in prom if r["promise"] == pr and r["group"] == g)
-sg = lambda pr, g, sh: next(r for r in stress if r["promise"] == pr and r["policy"] == g and abs(f(r["shift"]) - sh) < 1e-9)
 best = {pr: min((r for r in prom if r["promise"] == pr and r["gpu_cost_mean"] not in ("", "NA")), key=lambda r: f(r["gpu_cost_mean"])) for pr in P_NAMES}
 sav = [f(best[pr]["saving_vs_matched_fixed"]) for pr in P_NAMES]
 rsv = [f(pg(pr, "Reactive")["saving_vs_matched_fixed"]) for pr in P_NAMES if pg(pr, "Reactive")["gpu_cost_mean"] not in ("", "NA")]
 P2, P3 = P_NAMES[1], P_NAMES[2]
-a2, s2, a3, s3 = pg(P2, "Adaptive plan"), pg(P2, "Static plan"), pg(P3, "Adaptive plan"), pg(P3, "Static plan")
+a2, s2, f2, a3, s3 = pg(P2, "Adaptive plan"), pg(P2, "Static plan"), pg(P2, "Fixed fleet"), pg(P3, "Adaptive plan"), pg(P3, "Static plan")
 zf = lambda r: f"{f(r['knob']):g}"
-cheap3, dear3 = (s3, a3) if f(s3["gpu_cost_mean"]) < f(a3["gpu_cost_mean"]) else (a3, s3)
-nm = lambda r: "static" if r is s3 else "adaptive"
+# independent validation (R/05, Ruiyan Ma)
+v_ind = rcsv("output/validation_independent.csv"); v_str = rcsv("output/validation_stress.csv")
+v_need = rcsv("output/validation_stress_buffer_needed.csv"); v_fri = rcsv("output/validation_friday_all_settings.csv")
+vi = lambda pre, g, extra=False: next(r for r in v_ind if r["promise"].startswith(pre) and r["group"] == g and (("extra" in r["label"]) == extra))
+vs = lambda sc, g, lab: next(r for r in v_str if r["scenario"] == sc and r["promise"].startswith("Joint") and r["group"] == g and r["label"] == lab)
+va2, va3x = vi("Daily", "Adaptive plan"), vi("Joint", "Adaptive plan", True)
+n_keep = sum(1 for r in v_ind if r["verdict"].startswith("PASS") and "extra" not in r["label"] and not r["promise"].startswith("Base"))
+lab3a, lab3s = a3["label"], s3["label"]
+dn = "Whole day -11% (Friday-like)"; up = "Whole day +5% above forecast"; sdx = "Day-level error s.d. x1.5"
+save_dn = f(vs(dn, "Static plan", lab3s)["gpu_cost_mean"]) - f(vs(dn, "Adaptive plan", lab3a)["gpu_cost_mean"])
+def need_z(sc):
+    zs = [f(r["knob"]) for r in v_need if r["scenario"] == sc and r["group"] in ("Adaptive plan", "Static plan") and f(r["p_meet_both"]) >= 0.9]
+    zz = {}
+    for g in ("Adaptive plan", "Static plan"):
+        ok = sorted((r for r in v_need if r["scenario"] == sc and r["group"] == g and f(r["p_meet_both"]) >= 0.9), key=lambda r: f(r["gpu_cost_mean"]))
+        if ok: zz[g] = f(ok[0]["knob"])
+    return zz
+fri_a1 = next(r for r in v_fri if r["promise"].startswith("Daily") and r["group"] == "Adaptive plan")
+gap3 = f(s3["gpu_cost_mean"]) - f(a3["gpu_cost_mean"])
 promise_text = (
-    f"Pick the safety buffer by the service promise. Each policy's cheapest setting was chosen on the 1,000 simulated days with a 95% safety margin, then re-tested on 10,000 NEW days (seed 2027); every choice keeps its promise there. "
-    f"'99% on at least 9 days in 10': adaptive plan with z = {zf(a2)}, {usd(a2['gpu_cost_mean'])}/day, the cheapest of the four policies (meets it on {pct(a2['value'])} of new days, 95% CI {pct(a2['value_lo'])}-{pct(a2['value_hi'])}; static needs z = {zf(s2)}, {usd(s2['gpu_cost_mean'])}). "
-    f"Strictest promise, '99% AND no hour more than 5% short, on the same day, 9 days in 10': {nm(cheap3)} z = {zf(cheap3)} ({usd(cheap3['gpu_cost_mean'])}) is {usd(f(dear3['gpu_cost_mean']) - f(cheap3['gpu_cost_mean']))}/day cheaper than {nm(dear3)} z = {zf(dear3)} ({usd(dear3['gpu_cost_mean'])}), so adapting is not always better. "
-    f"Adapting pays off when the whole day shifts: on a day 11% below forecast the adaptive plan spends {usd(f(sg(P3, 'Static plan', -0.11)['gpu_cost_mean']) - f(sg(P3, 'Adaptive plan', -0.11)['gpu_cost_mean']))} less; "
-    f"on a day 10% above it meets both rules on {pct(sg(P3, 'Adaptive plan', 0.10)['p_meet_both'],0)} of days (static {pct(sg(P3, 'Static plan', 0.10)['p_meet_both'],0)}). "
-    f"Default: adaptive with z = {zf(a2)}; for the strictest promise a large static buffer is a fair, slightly cheaper choice only if the demand level is known to be stable.")
+    f"Pick the safety buffer by the service promise. Each policy is set to its cheapest setting that keeps the promise on 1,000 simulated days; an independent check then froze every setting and re-ran it on 110,000 new days: all {n_keep} keep their promise. "
+    f"'99% on at least 9 days in 10' (default): adaptive plan with z = {zf(a2)}, {usd(a2['gpu_cost_mean'])}/day, the cheapest of the four policies and {usd(f(f2['gpu_cost_mean']) - f(a2['gpu_cost_mean']))} below the matching fixed fleet "
+    f"(met on {pct(va2['p_meet_99'])} of new days, 95% CI {pct(va2['p99_lo'])}-{pct(va2['p99_hi'])}). Its edge over static z = {zf(s2)} is only {usd(f(s2['gpu_cost_mean']) - f(a2['gpu_cost_mean']))}/day, so hourly adjustment must cost less than that to run. "
+    f"Strictest promise, '99% AND no hour more than 5% short, on the same day, 9 days in 10': adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) tie. "
+    f"Choose static if the daily level is stable, adaptive if whole days shift: on a day 11% below forecast it spends {usd(save_dn)} less, and on a day 5% above it meets both rules on {pct(vs(up, 'Adaptive plan', lab3a)['p_meet_both'],0)} of days vs {pct(vs(up, 'Static plan', lab3s)['p_meet_both'],0)}. "
+    f"For a safety margin use adaptive z = 2 ({usd(va3x['orig_cost'])}): {pct(va3x['p_meet_both'])} of new days and the most robust under stress. "
+    f"Pass rates assume our 4-weekday error model: if day-level errors are 1.5x larger or a whole day runs 5% high, no setting reaches 90% (a buffer of about z = 2.1 is needed), so re-estimate the error model weekly.")
 rec = [
     f"Plan tomorrow with Solver, then adjust every hour. Each evening, solve Plan_MILP on the regression forecast plus the GRG safety buffer (~{pct(json.load(open(os.path.join(B,'excel_extra.json')))['grg_starts'][-1]['avg_buffer'])} on average). During the day, rescale the remaining plan by actual/forecast demand of the last 6 hours ('adaptive plan').",
     f"Versus a fixed fleet sized for the peak (current practice A): {usd(save_fx)} less GPU cost per day ({pct(f(ad['saving_vs_fixed']),0)}), about ${save_fx*365/1e3:,.0f}k per year for one 72-GPU cluster if every day looked like this test week (same demand pattern and prices), while still serving {pct(ad['coverage_mean'])} of the workload on average. "
@@ -77,9 +94,20 @@ rules.append(("Forecast errors double (new product launch, holiday)",
               f"Adaptive plan coverage drops to {pct(e2a)}: raise the buffer z (frontier) or keep a larger floor; the fixed fleet ({pct(e2f)}) only makes sense if this persists and money is no object.",
               "Sim, forecast-error sweep"))
 rules.append(("Management promises both rules on the same day (99% AND no hour > 5% short) on 9 days in 10",
-              f"If the demand level is stable, {nm(cheap3)} z = {zf(cheap3)} is cheapest ({usd(cheap3['gpu_cost_mean'])} vs {usd(dear3['gpu_cost_mean'])} for {nm(dear3)} z = {zf(dear3)}). If whole days can run 10% above forecast, choose adaptive: "
-              f"it meets both rules on {pct(sg(P3, 'Adaptive plan', 0.10)['p_meet_both'],0)} of such days vs {pct(sg(P3, 'Static plan', 0.10)['p_meet_both'],0)} for static.",
-              "Sim, same-promise comparison (10,000 new days) + whole-day shift"))
+              f"Adaptive z = {zf(a3)} ({usd(a3['gpu_cost_mean'])}) and static z = {zf(s3)} ({usd(s3['gpu_cost_mean'])}) tie. Stable daily level: static (simpler). Whole days can shift: adaptive "
+              f"(at +5% it meets both rules on {pct(vs(up, 'Adaptive plan', lab3a)['p_meet_both'],0)} of days vs {pct(vs(up, 'Static plan', lab3s)['p_meet_both'],0)}). Extra margin: adaptive z = 2, {usd(f(va3x['orig_cost']) - f(a3['gpu_cost_mean']))}/day more.",
+              "Sim, same-promise comparison; independent validation (R/05)"))
+nz = need_z(sdx)
+rules.append(("Day-level forecast errors are larger than our 4-weekday estimate (x1.5) or the whole day runs 5% high",
+              f"No setting keeps the strictest promise on 9 days in 10 (adaptive z = {zf(a3)}: {pct(vs(sdx, 'Adaptive plan', lab3a)['p_meet_both'],0)} and {pct(vs(up, 'Adaptive plan', lab3a)['p_meet_both'],0)} of days). "
+              f"Raise the buffer to z = {min(nz.values()):g}" + (f"-{max(nz.values()):g}" if len(nz) > 1 and max(nz.values()) != min(nz.values()) else "") + "; the saving vs a matching fixed fleet stays 13-15%. Re-estimate the error model weekly.",
+              "Independent validation, stress tests (R/05)"))
+rules.append(("Management drops the hourly rule and promises only 99% of each day",
+              f"Hidden bad hours: on the real Friday adaptive z = 1 served {pct(fri_a1['coverage'],2)} of the day but was {pct(fri_a1['worst'])} short at {int(f(fri_a1['worst_hour_utc'])):02d}:00 UTC. Keep the hourly measure next to daily coverage.",
+              "Friday replay of the chosen settings (R/04, R/05)"))
+rules.append(("Running the hourly adjustment has its own cost (people, tooling)",
+              f"At the default promise adaptive saves only {usd(f(s2['gpu_cost_mean']) - f(a2['gpu_cost_mean']))}/day vs static z = {zf(s2)}; above that operating cost, run the static plan.",
+              "Sim, same-promise comparison"))
 def sweep_rows(name, data): return [r for r in data if r["sweep"] == name]
 ms = sweep_rows("Max GPU starts per hour", sw_plan)
 if ms:

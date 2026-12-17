@@ -1,0 +1,94 @@
+"scenario","group","knob","gpu_cost_mean","p_meet_99","p_meet_both"
+"Day-level error s.d. x1.5","Adaptive plan",1.5,3835.90755,0.9575,0.7987
+"Day-level error s.d. x1.5","Adaptive plan",1.625,3860.04195,0.9623,0.8144
+"Day-level error s.d. x1.5","Adaptive plan",1.75,3892.7829,0.9782,0.8623
+"Day-level error s.d. x1.5","Adaptive plan",1.875,3919.665,0.9774,0.8756
+"Day-level error s.d. x1.5","Adaptive plan",2,3940.89975,0.9829,0.8922
+"Day-level error s.d. x1.5","Adaptive plan",2.125,3976.0101,0.991,0.9241
+"Day-level error s.d. x1.5","Adaptive plan",2.25,3997.458,0.991,0.9269
+"Day-level error s.d. x1.5","Adaptive plan",2.375,4029.8898,0.9917,0.9306
+"Day-level error s.d. x1.5","Adaptive plan",2.5,4048.3812,0.9945,0.9434
+"Day-level error s.d. x1.5","Static plan",1.5,3790.5,0.8407,0.7514
+"Day-level error s.d. x1.5","Static plan",1.625,3817.5,0.8696,0.7817
+"Day-level error s.d. x1.5","Static plan",1.75,3846,0.8925,0.8149
+"Day-level error s.d. x1.5","Static plan",1.875,3871.5,0.9147,0.8407
+"Day-level error s.d. x1.5","Static plan",2,3898.5,0.9349,0.8823
+"Day-level error s.d. x1.5","Static plan",2.125,3927,0.9497,0.9025
+"Day-level error s.d. x1.5","Static plan",2.25,3952.5,0.9606,0.9212
+"Day-level error s.d. x1.5","Static plan",2.375,3981,0.9708,0.9383
+"Day-level error s.d. x1.5","Static plan",2.5,4006.5,0.9767,0.9516
+"Day-level error s.d. x1.5","Fixed fleet",60,4320,0.8424,0.635
+"Day-level error s.d. x1.5","Fixed fleet",61,4392,0.904,0.7283
+"Day-level error s.d. x1.5","Fixed fleet",62,4464,0.9454,0.8085
+"Day-level error s.d. x1.5","Fixed fleet",63,4536,0.97,0.8739
+"Day-level error s.d. x1.5","Fixed fleet",64,4608,0.9837,0.9197
+"Day-level error s.d. x1.5","Fixed fleet",65,4680,0.9919,0.9511
+"Day-level error s.d. x1.5","Fixed fleet",66,4752,0.9958,0.9723
+"Day-level error s.d. x1.5","Fixed fleet",67,4824,0.9979,0.9855
+"Day-level error s.d. x1.5","Fixed fleet",68,4896,0.9991,0.9928
+"Day-level error s.d. x1.5","Fixed fleet",69,4968,0.9994,0.9959
+"Day-level error s.d. x1.5","Fixed fleet",70,5040,0.9999,0.9978
+"Day-level error s.d. x1.5","Fixed fleet",71,5112,1,0.9989
+"Day-level error s.d. x1.5","Fixed fleet",72,5184,1,0.9996
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",1.5,3837.5394,0.9873,0.7996
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",1.625,3861.6672,0.9899,0.8228
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",1.75,3895.674,0.9949,0.8649
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",1.875,3922.3272,0.9954,0.8834
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",2,3943.16175,0.9969,0.9033
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",2.125,3978.88095,0.9984,0.9315
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",2.25,4000.58385,0.9986,0.9391
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",2.375,4033.89285,0.9991,0.949
+"Hour errors heavy-tailed (Laplace)","Adaptive plan",2.5,4051.98015,0.9995,0.9578
+"Hour errors heavy-tailed (Laplace)","Static plan",1.5,3790.5,0.9325,0.761
+"Hour errors heavy-tailed (Laplace)","Static plan",1.625,3817.5,0.9497,0.7947
+"Hour errors heavy-tailed (Laplace)","Static plan",1.75,3846,0.9633,0.8311
+"Hour errors heavy-tailed (Laplace)","Static plan",1.875,3871.5,0.9761,0.8548
+"Hour errors heavy-tailed (Laplace)","Static plan",2,3898.5,0.9839,0.8854
+"Hour errors heavy-tailed (Laplace)","Static plan",2.125,3927,0.9888,0.9063
+"Hour errors heavy-tailed (Laplace)","Static plan",2.25,3952.5,0.9926,0.9223
+"Hour errors heavy-tailed (Laplace)","Static plan",2.375,3981,0.9948,0.9402
+"Hour errors heavy-tailed (Laplace)","Static plan",2.5,4006.5,0.996,0.9497
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",60,4320,0.9271,0.6886
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",61,4392,0.9687,0.7973
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",62,4464,0.9863,0.8748
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",63,4536,0.9938,0.9272
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",64,4608,0.9978,0.9566
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",65,4680,0.9993,0.9773
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",66,4752,0.9997,0.9869
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",67,4824,0.9997,0.9931
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",68,4896,0.9998,0.9965
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",69,4968,0.9999,0.9982
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",70,5040,1,0.999
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",71,5112,1,0.9995
+"Hour errors heavy-tailed (Laplace)","Fixed fleet",72,5184,1,0.9997
+"Whole day +5% above forecast","Adaptive plan",1.5,3991.2345,0.9523,0.7054
+"Whole day +5% above forecast","Adaptive plan",1.625,4016.6874,0.9591,0.7269
+"Whole day +5% above forecast","Adaptive plan",1.75,4050.14085,0.9798,0.8037
+"Whole day +5% above forecast","Adaptive plan",1.875,4078.5609,0.9799,0.8188
+"Whole day +5% above forecast","Adaptive plan",2,4099.4445,0.9862,0.8434
+"Whole day +5% above forecast","Adaptive plan",2.125,4137.03435,0.994,0.9006
+"Whole day +5% above forecast","Adaptive plan",2.25,4157.88285,0.9945,0.9038
+"Whole day +5% above forecast","Adaptive plan",2.375,4191.60435,0.9951,0.9119
+"Whole day +5% above forecast","Adaptive plan",2.5,4210.2972,0.9976,0.9293
+"Whole day +5% above forecast","Static plan",1.5,3790.5,0.6095,0.4468
+"Whole day +5% above forecast","Static plan",1.625,3817.5,0.6702,0.5009
+"Whole day +5% above forecast","Static plan",1.75,3846,0.7255,0.5677
+"Whole day +5% above forecast","Static plan",1.875,3871.5,0.7817,0.6163
+"Whole day +5% above forecast","Static plan",2,3898.5,0.8323,0.7001
+"Whole day +5% above forecast","Static plan",2.125,3927,0.871,0.7498
+"Whole day +5% above forecast","Static plan",2.25,3952.5,0.9014,0.7887
+"Whole day +5% above forecast","Static plan",2.375,3981,0.9309,0.8358
+"Whole day +5% above forecast","Static plan",2.5,4006.5,0.9501,0.869
+"Whole day +5% above forecast","Fixed fleet",60,4320,0.6255,0.307
+"Whole day +5% above forecast","Fixed fleet",61,4392,0.7561,0.4317
+"Whole day +5% above forecast","Fixed fleet",62,4464,0.8597,0.5622
+"Whole day +5% above forecast","Fixed fleet",63,4536,0.9293,0.6874
+"Whole day +5% above forecast","Fixed fleet",64,4608,0.9694,0.7949
+"Whole day +5% above forecast","Fixed fleet",65,4680,0.9862,0.8796
+"Whole day +5% above forecast","Fixed fleet",66,4752,0.9948,0.9345
+"Whole day +5% above forecast","Fixed fleet",67,4824,0.9976,0.967
+"Whole day +5% above forecast","Fixed fleet",68,4896,0.9993,0.9861
+"Whole day +5% above forecast","Fixed fleet",69,4968,0.9996,0.9944
+"Whole day +5% above forecast","Fixed fleet",70,5040,1,0.9977
+"Whole day +5% above forecast","Fixed fleet",71,5112,1,0.999
+"Whole day +5% above forecast","Fixed fleet",72,5184,1,0.9997

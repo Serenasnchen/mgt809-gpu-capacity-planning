@@ -27,10 +27,10 @@
 #   counted on the SAME day (joint rate, not two separate percentages).
 # Outputs: output/sim_summary.csv, output/sim_frontier.csv, output/sim_sensitivity.csv,
 #          output/sim_cost_hist.csv, output/backtest_check.csv, output/value_of_fast_start.csv,
-#          output/sim_promises.csv (cheapest setting of each policy for each promise, chosen
-#          on the 1,000 days with a 95% margin, results on 10,000 new days),
-#          output/sim_promise_validation.csv (point vs margin choices on the new days),
-#          output/sim_promise_stress.csv (the chosen settings when the whole day shifts)
+#          output/sim_promises.csv (cheapest setting of each policy for each promise, with
+#          the 95% interval of its promise measure), output/sim_promise_stress.csv (those
+#          settings when the whole day shifts). Validation on new days and stress tests
+#          (model risk): R/05_independent_validation.R.
 #
 # Base R only. Run from the project folder. Runtime < 1 minute.
 # =============================================================================
@@ -201,26 +201,16 @@ write.csv(fr, "output/sim_frontier.csv", row.names = FALSE)
 
 # ---------------------------------------------------------------------------
 # Compare policies at the SAME service promise: for each promise, the cheapest
-# setting of each policy (fine grids: fleet size N, headroom, buffer z) that keeps it.
-# Choose on one sample, report on another (a rate just above a target, e.g. 90.1%
-# vs 90%, picked on the same days it is reported on, is optimistic):
-#   1. Selection - the 1,000 days above (seed 809). Take the cheapest setting whose
-#      95% LOWER bound keeps the promise ("margin" rule; Wilson interval for shares
-#      of days, mean - 1.96 s.e. for average coverage). For comparison we also record
-#      the cheapest setting whose point estimate keeps it ("point" rule).
-#   2. Reporting - re-run every chosen setting on 10,000 NEW days (seed 2027) and
-#      report those numbers with 95% intervals.
-# More simulated days only shrink simulation noise; they cannot fix the fact that
-# the error model comes from 4 weekdays.
+# setting of each policy (fine grids: fleet size N, headroom, buffer z) that keeps it
+# on these 1,000 days. The 95% interval of the promise measure is saved next to it
+# (Wilson interval for shares of days, mean +/- 1.96 s.e. for average coverage):
+# a setting chosen at 90.1% on 1,000 days (interval 88.1-91.8%) is not yet proven
+# to keep a 90% promise. R/05_independent_validation.R (Ruiyan Ma) therefore freezes
+# every chosen setting and re-tests it on 10,000 + 100,000 NEW days and under stress.
 # ---------------------------------------------------------------------------
 run_z <- function(D, pl, z) {
   pz <- pbb[abs(pbb$z - z) < 1e-9, ]; pz <- pz[order(pz$hour), ]
   run_policy(D, Fv, hr, pl, planX = pz$x, planY = pz$y)
-}
-run_knob <- function(D, g, knob) {
-  if (g == "Fixed fleet") return(run_policy(D, Fv, hr, g, N = knob))
-  if (g == "Reactive") return(run_policy(D, Fv, hr, g, h = knob))
-  run_z(D, g, knob)
 }
 cand <- NULL
 add_c <- function(group, label, knob, m) {
@@ -234,65 +224,46 @@ for (hh in seq(0, 0.6, by = 0.01)) add_c("Reactive", sprintf("headroom %d%%", ro
                                          metrics(Dm, run_policy(Dm, Fv, hr, "Reactive", h = hh), cols))
 for (z in sort(unique(pbb$z))) for (pl in c("Static plan", "Adaptive plan"))
   add_c(pl, paste0("z = ", format(z)), z, metrics(Dm, run_z(Dm, pl, z), cols))
-
-promises <- c("99% of the work on average", "99% on at least 9 days in 10", "99% AND no hour >5% short, 9 days in 10")
-targets <- c(p$CovTarget, 0.9, 0.9)
+promises <- list("99% of the work on average"            = function(d) d$coverage_mean >= p$CovTarget - 1e-12,
+                 "99% on at least 9 days in 10"          = function(d) d$p_meet_99 >= 0.9,
+                 "99% AND no hour >5% short, 9 days in 10" = function(d) d$p_meet_both >= 0.9)
+measure <- list(function(d) d$coverage_mean, function(d) d$p_meet_99, function(d) d$p_meet_both)
 wilson <- function(k, n, zq = 1.96) {
   ph <- k / n; den <- 1 + zq^2 / n
   ctr <- (ph + zq^2 / (2 * n)) / den; hw <- zq * sqrt(ph * (1 - ph) / n + zq^2 / (4 * n^2)) / den
   list(lo = ctr - hw, hi = ctr + hw)
 }
-nSel <- nrow(Dm)
-est_sel <- list(function(d) d$coverage_mean, function(d) d$p_meet_99, function(d) d$p_meet_both)
-ci_sel <- list(function(d) list(lo = d$coverage_mean - 1.96 * d$cov_se, hi = d$coverage_mean + 1.96 * d$cov_se),
-               function(d) wilson(round(d$p_meet_99 * nSel), nSel),
-               function(d) wilson(round(d$p_meet_both * nSel), nSel))
-day_ok <- list(function(m) m$cov, function(m) m$cov >= p$CovTarget - 1e-12,
-               function(m) m$cov >= p$CovTarget - 1e-12 & m$worst <= p$HourCap + 1e-12)
-ci_val <- function(ip, x) if (ip == 1) list(lo = mean(x) - 1.96 * sd(x) / sqrt(length(x)), hi = mean(x) + 1.96 * sd(x) / sqrt(length(x))) else
-  wilson(sum(x), length(x))
-
-S_VAL <- 10000
-Dv <- make_paths(seed = 2027, n = S_VAL)          # 10,000 new days, never used for choosing
-vcache <- list()
-val <- NULL
-for (ip in seq_along(promises)) for (g in c("Adaptive plan", "Static plan", "Fixed fleet", "Reactive")) for (rule in c("margin", "point")) {
-  d <- cand[cand$group == g, ]; ci <- ci_sel[[ip]](d)
-  ok <- if (rule == "point") est_sel[[ip]](d) >= targets[ip] - 1e-12 else ci$lo >= targets[ip] - 1e-12
-  if (!any(ok)) next
-  i <- which(ok)[which.min(d$gpu_cost_mean[ok])]
-  key <- paste(g, d$knob[i])
-  if (is.null(vcache[[key]])) vcache[[key]] <- metrics(Dv, run_knob(Dv, g, d$knob[i]), cols)
-  mv <- vcache[[key]]; sv <- summ(mv); x <- day_ok[[ip]](mv); vci <- ci_val(ip, x)
-  val <- rbind(val, data.frame(promise = promises[ip], rule = rule, group = g, label = d$label[i], knob = d$knob[i], target = targets[ip],
-                               sel_cost = d$gpu_cost_mean[i], sel_value = est_sel[[ip]](d)[i], sel_lo = ci$lo[i], sel_hi = ci$hi[i],
-                               gpu_cost_mean = sv["gpu_cost_mean"], cost_lo = sv["gpu_cost_mean"] - 1.96 * sd(mv$gpu_cost) / sqrt(S_VAL),
-                               cost_hi = sv["gpu_cost_mean"] + 1.96 * sd(mv$gpu_cost) / sqrt(S_VAL),
-                               coverage_mean = sv["coverage_mean"], p_meet_99 = sv["p_meet_99"], worst_p90 = sv["worst_p90"],
-                               p_meet_both = sv["p_meet_both"], value = mean(x), value_lo = vci$lo, value_hi = vci$hi,
-                               holds = mean(x) >= targets[ip] - 1e-12, holds_95 = vci$lo >= targets[ip] - 1e-12, row.names = NULL))
+prom <- NULL
+for (ip in seq_along(promises)) for (g in c("Adaptive plan", "Static plan", "Fixed fleet", "Reactive")) {
+  pr <- names(promises)[ip]
+  d <- cand[cand$group == g, ]; ok <- d[promises[[pr]](d), ]
+  if (nrow(ok)) {
+    b <- ok[which.min(ok$gpu_cost_mean), ]; v <- measure[[ip]](b)
+    ci <- if (ip == 1) list(lo = v - 1.96 * b$cov_se, hi = v + 1.96 * b$cov_se) else wilson(round(v * nrow(Dm)), nrow(Dm))
+  } else {
+    b <- data.frame(group = g, label = "not reached in the tested range", knob = NA, gpu_cost_mean = NA, coverage_mean = NA,
+                    p_meet_99 = NA, worst_p90 = NA, p_meet_both = NA)
+    v <- NA; ci <- list(lo = NA, hi = NA)
+  }
+  prom <- rbind(prom, data.frame(promise = pr, b[, c("group", "label", "knob", "gpu_cost_mean", "coverage_mean", "p_meet_99",
+                                                     "worst_p90", "p_meet_both")],
+                                 value = v, value_lo = ci$lo, value_hi = ci$hi, row.names = NULL))
 }
-val$saving_vs_matched_fixed <- NA
-for (pr in promises) for (rl in c("margin", "point")) {
-  i <- val$promise == pr & val$rule == rl; fx <- val$gpu_cost_mean[i & val$group == "Fixed fleet"]
-  if (length(fx) == 1) val$saving_vs_matched_fixed[i] <- 1 - val$gpu_cost_mean[i] / fx
+prom$saving_vs_matched_fixed <- NA
+for (pr in names(promises)) {
+  i <- prom$promise == pr; fx <- prom$gpu_cost_mean[i & prom$group == "Fixed fleet"]
+  prom$saving_vs_matched_fixed[i] <- 1 - prom$gpu_cost_mean[i] / fx
 }
-write.csv(val, "output/sim_promise_validation.csv", row.names = FALSE)
-prom <- val[val$rule == "margin", c("promise", "group", "label", "knob", "gpu_cost_mean", "cost_lo", "cost_hi", "coverage_mean",
-                                    "p_meet_99", "worst_p90", "p_meet_both", "value", "value_lo", "value_hi", "sel_value", "sel_lo",
-                                    "saving_vs_matched_fixed")]
 write.csv(prom, "output/sim_promises.csv", row.names = FALSE)
-cat("\n=== Same promise: choice on 1,000 days (with margin), results on 10,000 new days ===\n"); print(prom, digits = 4)
-cat("\n=== Point vs margin rule, re-tested on the new days ===\n")
-print(val[, c("promise", "rule", "group", "label", "sel_value", "sel_lo", "gpu_cost_mean", "value", "value_lo", "value_hi", "holds")], digits = 4)
+cat("\n=== Cheapest setting of each policy for each service promise (1,000 days, 95% interval) ===\n"); print(prom, digits = 4)
 
-# The planned policies chosen above when the whole day runs above/below the forecast (new days)
+# The planned policies chosen above, when the whole day runs above/below the forecast
 stress <- NULL
-for (pr in promises[2:3]) for (g in c("Adaptive plan", "Static plan")) {
+for (pr in names(promises)[2:3]) for (g in c("Adaptive plan", "Static plan")) {
   z <- prom$knob[prom$promise == pr & prom$group == g]
-  if (!length(z) || is.na(z)) next
+  if (is.na(z)) next
   for (sh in c(0, -0.11, 0.05, 0.10)) {
-    D2 <- if (sh == 0) Dv else make_paths(shift = sh, seed = 2027, n = S_VAL)
+    D2 <- if (sh == 0) Dm else make_paths(shift = sh)
     s <- summ(metrics(D2, run_z(D2, g, z), cols))
     stress <- rbind(stress, data.frame(promise = pr, policy = g, z = z, shift = sh, gpu_cost_mean = s["gpu_cost_mean"],
                                        coverage_mean = s["coverage_mean"], p_meet_99 = s["p_meet_99"],
@@ -300,7 +271,7 @@ for (pr in promises[2:3]) for (g in c("Adaptive plan", "Static plan")) {
   }
 }
 write.csv(stress, "output/sim_promise_stress.csv", row.names = FALSE)
-cat("\n=== Those plans when the whole day shifts (new days) ===\n"); print(stress, digits = 4)
+cat("\n=== Those plans when the whole day shifts ===\n"); print(stress, digits = 4)
 
 # ---------------------------------------------------------------------------
 # Sensitivity: lead time, forecast error, surges, level shift (e.g. Friday)
